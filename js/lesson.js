@@ -74,24 +74,67 @@ export function startLesson(ctx) {
 
 // slova, která uživatel zná; částice a malá slova se počítají jako známá
 const FREE = {
-  ja: 'は が を に で と も の へ か ね よ や です ですか ます から まで'.split(' '),
-  en: "a an the is are am was were i you he she it we they me my your his her our their to of and or but in on at for with this that these those not be it's i'm".split(' '),
+  // částice, sponová slovesa a ukazovací slova – vysvětluje je gramatika, ne slovíčka
+  ja: ('は が を に で と も の へ か ね よ や な より から まで です ですか でした でしょう ではない じゃない だ だよ ' +
+    'ます ません ました ましょう います いません いました いる ある あります ありません ありました ない する します しません しました しましょう して した したい しない ' +
+    'この その あの どの これ それ あれ どれ ここ そこ あそこ こと もの ' +
+    'プラハ アンナ とうきょう ふじさん チェコ').split(' '),
+  en: ("a an the is are am was were be been being i you he she it we they me him us them my your his her our their its to of and or but " +
+    "in on at for with from by about this that these those there here not no do does did have has had will would shall should can could " +
+    "let's some any more much many all very so too than what who how where when why which prague brno anna japan sparta").split(' '),
 };
 let L_known = null;
-const tnorm = (t, lang) => lang === 'en' ? t.toLowerCase().replace(/[.,!?;:"“”]/g, '') : t.replace(/[。、!?！？,.]/g, '');
+const FREE_SET = { ja: new Set(FREE.ja), en: new Set(FREE.en) };
+const tnorm = (t, lang) => lang === 'en' ? t.toLowerCase().replace(/[.,!?;:"“”()]/g, '').replace(/’/g, "'") : t.replace(/[。、!?！？,.「」]/g, '');
+// japonské časování: ze slovníkového tvaru udělá běžné tvary (のむ → のみます, のんで, のみたい, のまない…)
+const IROW = { う: 'い', く: 'き', ぐ: 'ぎ', す: 'し', つ: 'ち', ぬ: 'に', ぶ: 'び', む: 'み', る: 'り' };
+const AROW = { う: 'わ', く: 'か', ぐ: 'が', す: 'さ', つ: 'た', ぬ: 'な', ぶ: 'ば', む: 'ま', る: 'ら' };
+const TE = { う: 'って', つ: 'って', る: 'って', む: 'んで', ぶ: 'んで', ぬ: 'んで', く: 'いて', ぐ: 'いで', す: 'して' };
+const MASU = ['ます', 'ません', 'ました', 'ましょう', 'ませんでした', 'たい', 'に', 'ながら'];
+function conj(w, k) {
+  const last = w.slice(-1);
+  if (w.length >= 2 && last === 'い') { const s = w.slice(0, -1); ['く', 'くない', 'かった', 'くて', 'くなかった', 'そう'].forEach(x => k.add(s + x)); }
+  if (w.length < 2 || !IROW[last]) return;
+  const s = w.slice(0, -1);
+  if (last === 'る') { MASU.forEach(x => k.add(s + x)); ['て', 'た', 'ない', 'なかった', 'られる'].forEach(x => k.add(s + x)); }
+  const i = s + IROW[last], te = w === 'いく' ? 'いって' : s + TE[last];
+  MASU.forEach(x => k.add(i + x)); k.add(te); k.add(te.slice(0, -1) + (te.endsWith('で') ? 'だ' : 'た'));
+  k.add(s + AROW[last] + 'ない'); k.add(s + AROW[last] + 'なかった'); k.add(te + 'いる'); k.add(te + 'います');
+}
 function knownTokens(lang, ws) {
   const k = new Set(FREE[lang]);
-  ws.forEach(w => (lang === 'ja' ? [w.t, ...(w.kana || '').split(' ')] : w.t.split(/[ /]+/)).forEach(t => t && k.add(tnorm(t, lang))));
+  ws.forEach(w => (lang === 'ja' ? [w.t, ...(w.kana || '').split(' ')] : w.t.split(/[ /]+/)).forEach(t => {
+    t = t && tnorm(t, lang); if (!t) return; k.add(t);
+    if (lang === 'ja') { conj(t, k); if (t.endsWith('する')) conj(t, k), conj('する', k); }
+  }));
+  if (lang === 'ja') { conj('する', k); if (k.has('くる')) ['きます', 'きません', 'きました', 'きて', 'きた', 'こない', 'きたい'].forEach(x => k.add(x)); }
   return k;
+}
+const IRREG = { has: 'have', had: 'have', got: 'get', went: 'go', gone: 'go', came: 'come', saw: 'see', seen: 'see', ate: 'eat', drank: 'drink', bought: 'buy',
+  told: 'tell', took: 'take', taken: 'take', gave: 'give', found: 'find', made: 'make', said: 'say', thought: 'think', left: 'leave', met: 'meet', won: 'win',
+  lost: 'lose', felt: 'feel', paid: 'pay', sent: 'send', wrote: 'write', written: 'write', spoke: 'speak', broke: 'break', forgot: 'forget', knew: 'know',
+  slept: 'sleep', bit: 'bite', better: 'good', best: 'good', worse: 'bad', worst: 'bad', children: 'child', people: 'person', men: 'man', women: 'woman' };
+function enKnown(t, known) {
+  if (known.has(t)) return true;
+  if (t.includes("'")) { // I've, isn't, can't, Let's…
+    const neg = { "can't": 'can', "won't": 'will', "don't": 'do', "doesn't": 'does', "didn't": 'did', "isn't": 'is', "aren't": 'are', "wasn't": 'was', "haven't": 'have' };
+    return neg[t] ? true : enKnown(t.split("'")[0], known);
+  }
+  if (IRREG[t] && known.has(IRREG[t])) return true;
+  const c = [t.replace(/s$/, ''), t.replace(/es$/, ''), t.replace(/ies$/, 'y'), t.replace(/ied$/, 'y'), t.replace(/ed$/, ''), t.replace(/d$/, ''), t.replace(/ing$/, ''),
+    t.replace(/ing$/, 'e'), t.replace(/(.)\1ing$/, '$1'), t.replace(/(.)\1ed$/, '$1'), t.replace(/er$/, ''), t.replace(/est$/, ''), t.replace(/r$/, ''), t.replace(/st$/, ''),
+    t.replace(/(.)\1er$/, '$1'), t.replace(/(.)\1est$/, '$1'), t.replace(/ier$/, 'y'), t.replace(/iest$/, 'y'), t.replace(/ly$/, ''), t.replace(/ily$/, 'y')];
+  return c.some(x => x !== t && x.length > 2 && known.has(x) && !FREE_SET.en.has(x));
 }
 function tokKnown(t, known, lang) {
   t = tnorm(t, lang); if (!t || known.has(t)) return true;
-  if (lang === 'en') return known.has(t.replace(/(s|es|ed|ing)$/, '')) || known.has(t.replace(/(ies)$/, 'y'));
-  // japonská slovesa: のみます ↔ のむ – shoda kmene (vše kromě poslední slabiky slovníkového tvaru)
-  for (const w of known) if (w.length >= 3 && t.startsWith(w.slice(0, -1))) return true;
+  if (lang === 'en') return enKnown(t, known);
+  if (/^[おご]/.test(t) && known.has(t.slice(1))) return true; // おなまえ, おしごと
+  if (/[0-9０-９]/.test(t)) return true;
   return false;
 }
-function coverage(s, known, lang) { const t = s.tokens; return t.filter(x => tokKnown(x, known, lang)).length / t.length; }
+// věta se hodí, když znám všechna slova a aspoň jedno z nich je opravdové slovíčko (ne jen gramatika)
+function coverage(s, known, lang) { const t = s.tokens; if (t.every(x => FREE_SET[lang].has(tnorm(x, lang)))) return 0; return t.filter(x => tokKnown(x, known, lang)).length / t.length; }
 
 function newToday(lang) {
   const n = store.get('new.' + lang, { day: 0, n: 0 });

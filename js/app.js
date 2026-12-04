@@ -10,7 +10,7 @@ import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openG
 import { renderSounds, soundsAct } from './sounds.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 27';
+export const VERSION = '4. 12. – 28';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -990,7 +990,16 @@ renderChrome();
 render();
 startSync(syncChanged);
 
-if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  // iPhone drží aplikaci otevřenou v paměti – při návratu do ní zkontrolovat novou verzi a načíst ji (ne uprostřed lekce)
+  navigator.serviceWorker.register('sw.js').then(reg => document.addEventListener('visibilitychange', () => { if (!document.hidden) reg.update().catch(() => {}); }));
+  let reloaded = !navigator.serviceWorker.controller; // první instalace – nic nepřenačítat
+  navigator.serviceWorker.addEventListener('controllerchange', () => {
+    if (reloaded) return;
+    const reloadNow = () => { if (!reloaded && !document.querySelector('.lesson-kind')) { reloaded = true; location.reload(); } };
+    reloadNow(); if (!reloaded) document.addEventListener('visibilitychange', reloadNow);
+  });
+}
 document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(S.settings); });
 function soundsCtx() { return { view, store, say, xp, markActive, ICON_SPEAK }; }
 initGarden({ store, toast, confetti, view, today, streak, lessonDoneToday });

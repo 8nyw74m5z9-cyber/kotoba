@@ -1,5 +1,5 @@
 ﻿// Síť napřed, při výpadku z mezipaměti – nová verze se projeví po znovuotevření aplikace.
-const CACHE = 'kotoba-v29';
+const CACHE = 'kotoba-v30';
 const SHELL = ['./', 'index.html', 'css/style.css', 'js/app.js', 'js/data.js', 'js/srs.js', 'js/speech.js', 'js/chat.js', 'js/store.js', 'js/profile.js', 'js/sync.js', 'js/glass.js', 'js/emoji.js', 'js/extra.js', 'js/scenes.js', 'js/garden.js', 'js/sounds.js', 'js/lesson.js', 'js/course.js', 'js/course2.js', 'js/course3.js', 'js/course4.js', 'js/course5.js', 'js/course6.js', 'js/course7.js', 'js/course8.js', 'js/course9.js', 'vendor/peerjs.min.js', 'vendor/anthropic-sdk.js', 'icons/pom.svg', 'manifest.json', 'icons/icon-192.png'];
 
 self.addEventListener('install', e => {
