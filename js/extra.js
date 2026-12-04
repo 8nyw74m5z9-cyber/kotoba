@@ -153,7 +153,7 @@ function setupCanvas() {
 }
 
 async function showStrokes() {
-  const box = document.getElementById('wGhost'); if (!box) return;
+  const box = document.getElementById('wGhost'); if (!box || !X.write?.ch) return;
   const code = X.write.ch.codePointAt(0).toString(16).padStart(5, '0');
   try {
     const txt = await (await fetch(KVG + code + '.svg')).text();

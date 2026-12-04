@@ -5,6 +5,7 @@ import { COURSE5, GRAMMAR5 } from './course5.js';
 import { COURSE6, GRAMMAR6 } from './course6.js';
 import { COURSE7, GRAMMAR7 } from './course7.js';
 import { COURSE8, GRAMMAR8 } from './course8.js';
+import { COURSE9, GRAMMAR9 } from './course9.js';
 // Kurz po lekcích: gramatika ke každé lekci a lekce 12+ (slovíčka + věty).
 // Slova:  angličtina "cz|en|obrázek|pomůcka", japonština "cz|zápis|kana|romaji|obrázek|pomůcka"
 // Věty:   angličtina "cz|věta", japonština "cz|slova oddělená mezerou|romaji"
@@ -593,4 +594,4 @@ export const COURSE = {
 };
 
 // lekce 24+ (course2.js)
-for (const l of ['en', 'ja']) { COURSE[l].push(...COURSE2[l], ...COURSE3[l], ...COURSE4[l], ...COURSE5[l], ...COURSE6[l], ...COURSE7[l], ...COURSE8[l]); Object.assign(GRAMMAR[l], GRAMMAR2[l], GRAMMAR3[l], GRAMMAR4[l], GRAMMAR5[l], GRAMMAR6[l], GRAMMAR7[l], GRAMMAR8[l]); }
+for (const l of ['en', 'ja']) { COURSE[l].push(...COURSE2[l], ...COURSE3[l], ...COURSE4[l], ...COURSE5[l], ...COURSE6[l], ...COURSE7[l], ...COURSE8[l], ...COURSE9[l]); Object.assign(GRAMMAR[l], GRAMMAR2[l], GRAMMAR3[l], GRAMMAR4[l], GRAMMAR5[l], GRAMMAR6[l], GRAMMAR7[l], GRAMMAR8[l], GRAMMAR9[l]); }
