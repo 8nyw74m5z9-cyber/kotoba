@@ -460,3 +460,4 @@ function bind() {
 }
 
 export function lessonActive() { return !!L; }
+export { knownTokens, coverage, PART, glossHtml, tnorm, FREE_SET };

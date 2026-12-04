@@ -8,9 +8,10 @@ import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, ad
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus } from './lesson.js';
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
 import { renderSounds, soundsAct } from './sounds.js';
+import { initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 31';
+export const VERSION = '4. 12. – 32';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -390,7 +391,7 @@ function kanaAnswer(r) {
 }
 
 // ---------- Hry: obrázky, pexeso, poslech, výslovnost ----------
-const GAMES = [['pic', 'Obrázky'], ['memo', 'Pexeso'], ['hear', 'Poslech'], ['say', 'Mluvení'], ...EXTRA_MODES];
+const GAMES = [['pic', 'Obrázky'], ['memo', 'Pexeso'], ['hear', 'Poslech'], ['say', 'Mluvení'], ...PRACTICE_MODES, ...EXTRA_MODES];
 
 function nextListenQ() {
   const data = srs(), words = S.lis.mode === 'pic' ? L().words.filter(w => w.pic) : L().words;
@@ -422,7 +423,9 @@ function renderListen() {
   const l = S.lis;
   const seg = `<div class="seg games">${GAMES.map(([v, n]) => `<button class="${l.mode === v ? 'on' : ''}" data-a="lmode" data-v="${v}">${n}</button>`).join('')}</div>`;
   let body, title;
-  if (EXTRA_MODES.some(m => m[0] === l.mode)) {
+  if (PRACTICE_MODES.some(m => m[0] === l.mode)) {
+    ({ title, body } = renderPractice(l.mode));
+  } else if (EXTRA_MODES.some(m => m[0] === l.mode)) {
     ({ title, body } = renderExtra(l.mode));
   } else if (l.mode === 'memo') {
     if (!S.memo) newMemo();
@@ -895,7 +898,7 @@ const ACTIONS = {
   voicetest: () => say(SAMPLE()),
   kset: el => { const v = el.dataset.v; S.kana[el.dataset.k] = v === 'true' ? true : v === 'false' ? false : v; S.kana.q = null; renderKana(); },
   kans: el => kanaAnswer(el.dataset.r),
-  lmode: el => { S.lis.mode = el.dataset.v; S.lis.q = null; S.lis.streak = 0; renderListen(); if (S.lis.mode === 'hear') sayWord(S.lis.q.w); },
+  lmode: el => { stopPractice(); S.lis.mode = el.dataset.v; S.lis.q = null; S.lis.streak = 0; renderListen(); if (S.lis.mode === 'hear') sayWord(S.lis.q.w); },
   lplay: () => sayWord(S.lis.q.w),
   lans: el => {
     const q = S.lis.q; if (q.answered) return;
@@ -956,6 +959,8 @@ const ACTIONS = {
 view.addEventListener('click', e => {
   const sn = e.target.closest('[data-snd]');
   if (sn && view.contains(sn)) { e.stopPropagation(); soundsAct(sn.dataset.snd, sn, soundsCtx()); return; }
+  const pr = e.target.closest('[data-p]');
+  if (pr && view.contains(pr)) { e.stopPropagation(); practiceAct(pr.dataset.p, pr); return; }
   const x = e.target.closest('[data-x]');
   if (x && view.contains(x)) { e.stopPropagation(); extraAct(x.dataset.x, x); return; }
   const el = e.target.closest('[data-a]');
@@ -1013,4 +1018,6 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) appl
 function soundsCtx() { return { view, store, say, xp, markActive, ICON_SPEAK }; }
 initGarden({ store, toast, confetti, view, today, streak, lessonDoneToday });
 onXp(addDrops);
+initPractice({ S, L, srs, say, speakCz: t => speak(t, 'cs-CZ', S.settings.rate), xp, markActive, toast, renderListen,
+  coach: () => { const a = assistant(S.settings, S.lang); return { icon: a.icon, name: a.name + ' · instruktor' }; } });
 initExtra({ S, L, LANGS, store, srs, say, sayWord, speak: (t, g) => speak(t, tts(), S.settings.rate, g), wordFace, tipBox, xp, markActive, toast, confetti, ICON_SPEAK, renderListen, avHtml, langStats, streak, pushNow });
