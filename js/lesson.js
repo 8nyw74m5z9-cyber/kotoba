@@ -1,4 +1,4 @@
-﻿// Denní lekce: opakování, nová slova, obrázky, skládání vět, překlad a poslech vět.
+// Denní lekce: opakování, nová slova, obrázky, skládání vět, překlad a poslech vět.
 import { LANGS, SENTENCES, GRAMMAR } from './data.js';
 import { listen, canListen, normalize } from './speech.js';
 import { schedule, isDue, today } from './srs.js';
@@ -57,21 +57,41 @@ export function startLesson(ctx) {
   const picPool = [...fresh, ...shuffle(learned)].filter(w => w.pic).slice(0, short ? 3 : 5);
   shuffle(picPool).forEach(w => steps.push({ type: 'pic', w }));
 
-  // věty jen z obecných a z rozjetých lekcí; když jich je málo, vezmeme všechny
+  // věty jen takové, jejichž slova už znám (naučená + dnešní nová); jinak by skládání bylo hádání
+  const known = knownTokens(lang, [...learned, ...fresh]);
   const nBuild = short ? 1 : 2;
-  let pool = SENTENCES[lang].filter(s => !s.unit || started.has(s.unit));
-  if (pool.length < nBuild + 4) pool = SENTENCES[lang];
+  const okS = SENTENCES[lang].filter(s => coverage(s, known, lang) === 1);
   const freshCats = new Set(fresh.map(w => w.cat));
-  const sents = [...shuffle(pool.filter(s => s.unit && freshCats.has(s.unit))), ...shuffle(pool.filter(s => !(s.unit && freshCats.has(s.unit))))];
-  sents.slice(0, nBuild).forEach(s => steps.push({ type: 'build', s }));
-  steps.push({ type: 'choose', s: sents[nBuild] });
-  steps.push({ type: 'hear', s: sents[nBuild + 1] });
-  steps.push({ type: 'shadow', s: sents[nBuild + 2] });
+  const sents = [...shuffle(okS.filter(s => s.unit && freshCats.has(s.unit))), ...shuffle(okS.filter(s => !(s.unit && freshCats.has(s.unit))))];
+  L_known = known;
+  const kinds = ['build', ...(nBuild > 1 ? ['build'] : []), 'choose', 'hear', 'shadow'];
+  kinds.slice(0, sents.length).forEach((type, k) => steps.push({ type, s: sents[k] }));
 
   L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx };
   prepare();
   return L;
 }
+
+// slova, která uživatel zná; částice a malá slova se počítají jako známá
+const FREE = {
+  ja: 'は が を に で と も の へ か ね よ や です ですか ます から まで'.split(' '),
+  en: "a an the is are am was were i you he she it we they me my your his her our their to of and or but in on at for with this that these those not be it's i'm".split(' '),
+};
+let L_known = null;
+const tnorm = (t, lang) => lang === 'en' ? t.toLowerCase().replace(/[.,!?;:"“”]/g, '') : t.replace(/[。、!?！？,.]/g, '');
+function knownTokens(lang, ws) {
+  const k = new Set(FREE[lang]);
+  ws.forEach(w => (lang === 'ja' ? [w.t, ...(w.kana || '').split(' ')] : w.t.split(/[ /]+/)).forEach(t => t && k.add(tnorm(t, lang))));
+  return k;
+}
+function tokKnown(t, known, lang) {
+  t = tnorm(t, lang); if (!t || known.has(t)) return true;
+  if (lang === 'en') return known.has(t.replace(/(s|es|ed|ing)$/, '')) || known.has(t.replace(/(ies)$/, 'y'));
+  // japonská slovesa: のみます ↔ のむ – shoda kmene (vše kromě poslední slabiky slovníkového tvaru)
+  for (const w of known) if (w.length >= 3 && t.startsWith(w.slice(0, -1))) return true;
+  return false;
+}
+function coverage(s, known, lang) { const t = s.tokens; return t.filter(x => tokKnown(x, known, lang)).length / t.length; }
 
 function newToday(lang) {
   const n = store.get('new.' + lang, { day: 0, n: 0 });
@@ -88,7 +108,8 @@ function prepare() {
   }
   if (st.type === 'build') {
     // přidáme 1–2 slova navíc, ať to není úplně zadarmo
-    const extra = shuffle(SENTENCES[lang].filter(s => s !== st.s).flatMap(s => s.tokens).filter(t => !st.s.tokens.includes(t))).slice(0, 2);
+    const other = SENTENCES[lang].filter(s => s !== st.s).flatMap(s => s.tokens).filter(t => !st.s.tokens.includes(t));
+    const extra = shuffle(L_known ? other.filter(t => tokKnown(t, L_known, lang)) : other).slice(0, 2);
     st.pool = shuffle([...st.s.tokens, ...extra].map((t, k) => ({ t, k })));
   }
   if (st.type === 'choose' || st.type === 'hear') {

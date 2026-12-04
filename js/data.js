@@ -292,6 +292,10 @@ const JA = {
   ],
 };
 
+// U abstraktních slov (pozdravy, fráze, vlastnosti) obrázek mate – „dobrý den“ není sluníčko.
+const NOPIC_CATS = new Set(['Pozdravy', 'Fráze', 'Užitečné fráze', 'Čas', 'Názory', 'Minulý čas II', 'Popis věcí', 'Chutě a jídlo', 'Plány a budoucnost', 'Na návštěvě', 'Otázky a malá slova', 'Spojky a příslovce', 'Jak často a kdy']);
+const NOPIC_CZ = new Set(['velký', 'malý', 'nový', 'starý (věc)', 'drahý', 'levný', 'dobrý', 'špatný', 'chutný', 'myslet', 'dát', 'vyrobit, udělat', 'pomoct', 'čekat', 'skončit', 'zeptat se', 'najít', 'otevřít', 'zavřít', 'slunečno', 'teplý', 'milý, laskavý', 'chytrý', 'milovat', 'zdravý', 'mít žízeň', 'bát se', 'nervózní', 'klidný', 'hodina', 'týden', 'minuta', 'zpráva', 'poslat', 'stáhnout', 'heslo', 'otázka', 'jazyk (řeč)', 'narodit se', 'přidat', 'syrový', 'utratit', 'šetřit, spořit', 'zdarma', 'krát (násobit)', 'rovná se', 'počítat', 'schovat', 'opravit', 'mrzne', 'mokrý', 'zmatený', 'ustaraný', 'v rozpacích, trapně', 'věk (… let)', 'bydlet, žít', 'učit se', 'pracovat', 'zrušený', 'vrátit (zboží)', 'ztratit se', 'smazat', 'přihlásit se', 'vypnout', 'hlasitost', 'barista', 'ceny rostou', 'svět', 'zákon', 'mír', 'obejmout', 'lajk, dát lajk', 'komentář', 'oznámení', 'soukromý účet']);
+
 function build(src, lang) {
   const words = [];
   for (const [cat, list] of Object.entries(src)) {
@@ -301,6 +305,7 @@ function build(src, lang) {
         ? { cz: p[0], t: p[1], pic: p[2], tip: p[3] }
         : { cz: p[0], t: p[1], kana: p[2], ro: p[3], pic: p[4], tip: p[5] };
       w.cat = cat;
+      if (NOPIC_CATS.has(cat) || NOPIC_CZ.has(w.cz)) w.pic = '';
       w.id = lang + ':' + cat + ':' + i;
       words.push(w);
     });

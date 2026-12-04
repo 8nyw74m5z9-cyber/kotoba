@@ -10,7 +10,7 @@ import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openG
 import { renderSounds, soundsAct } from './sounds.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 26';
+export const VERSION = '4. 12. – 27';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -186,7 +186,7 @@ function renderHome() {
       const ws = words.filter(w => w.cat === c), k = ws.filter(w => data[w.id]?.reps > 0).length, pct = Math.round(k / ws.length * 100);
       const state = pct >= 100 ? 'full' : (cur < 0 && (cur = i, true)) ? 'cur' : k ? 'part' : 'todo';
       return `<button class="node ${state}" style="--x:${Math.round(Math.sin(i * 0.9) * 34)}%;--p:${pct}" data-a="start" data-cat="${esc(c)}">
-        <span class="nb"><span class="ni">${esc(ws[0]?.pic || '★')}</span></span>${state === 'cur' ? '<span class="here">Tady jsi</span>' : ''}
+        <span class="nb"><span class="ni">${esc(ws.find(w => w.pic)?.pic || '★')}</span></span>${state === 'cur' ? '<span class="here">Tady jsi</span>' : ''}
         <span class="nl"><b>${i + 1}. ${esc(c)}</b><small>${k} / ${ws.length}</small></span></button>`;
     }).join(''); })()}</div>
     <p class="foot">Kotoba · verze ${VERSION}</p>

@@ -874,3 +874,20 @@ body.dark .gscene { background: linear-gradient(#1c2b4a, #20324a 65%, #22381f); 
 .row.snd .chips { margin-bottom: 6px; }
 .row.snd small { display: block; line-height: 1.4; }
 .two-opts .opt { font-size: 22px; font-weight: 700; padding: 22px 12px; }
+
+/* ---------- verze 27: barva motivu výrazněji, čitelná lišta v tmavém režimu ---------- */
+/* barva motivu prosvítá nahoře i uprostřed, ne jen v jednom rohu */
+body.bg-live { --blob1: color-mix(in srgb, var(--accent) 85%, #fff); }
+body.bg-live.tod-day, body.bg-live.tod-night { --blob3: color-mix(in srgb, var(--accent) 60%, #ff9fd0); }
+body.bg-live::after, body.bg-theme::after { opacity: 1; }
+body.bg-live:not(.dark) .top, body.bg-theme:not(.dark) .top { background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 22%, transparent), color-mix(in srgb, var(--accent) 6%, transparent)); }
+html:has(body.bg-live:not(.dark)) { background: color-mix(in srgb, var(--accent) 10%, #fff); }
+body.bg-live:not(.dark)::before { box-shadow: inset 0 0 0 100vmax color-mix(in srgb, var(--accent) 9%, transparent); }
+body.dark.bg-live::after, body.dark.bg-theme::after { opacity: .7; }
+/* tmavý režim: lišta tmavé sklo, ikony světlé */
+html body.dark .tabs.tabs { background: rgba(30,30,34,.86) !important; backdrop-filter: blur(20px) saturate(160%) !important; -webkit-backdrop-filter: blur(20px) saturate(160%) !important;
+  box-shadow: 0 12px 34px -10px rgba(0,0,0,.8), inset 0 1px 0 rgba(255,255,255,.18), inset 0 0 0 .5px rgba(255,255,255,.14) !important; }
+html body.dark .tabs.tabs::before, html body.dark .tabs.tabs::after { opacity: 0 !important; }
+html body.dark .tabs.tabs button { color: #d1d1d6; }
+html body.dark .tabs.tabs button.on { color: #fff; background: color-mix(in srgb, var(--accent) 55%, transparent) !important; }
+html body.dark .btn.soft { color: color-mix(in srgb, var(--accent) 55%, #fff); }
