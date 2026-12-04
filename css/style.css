@@ -1124,3 +1124,6 @@ i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10p
 .goal-ok { color: #1f9d6b; font-size: 13px; }
 .wk-badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
 .wk-badges span { padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
+.pt-text { margin: 12px 0 4px; font-size: 16px; line-height: 1.55; }
+.pt-why { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 14px; }
+.placement .slots { margin-top: 12px; }
