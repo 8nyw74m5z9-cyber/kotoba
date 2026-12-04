@@ -45,8 +45,9 @@ export function renderPlacement(view, lang, ctx) {
     <p class="eyebrow">Test úrovně · ${LEVELS[T.b].code}</p><h1>${esc(q.title)}</h1>
     <div class="progress"><i style="width:${Math.round((n - 1) / 16 * 100)}%"></i></div>
     <p class="muted small">Otázka ${n} z nejvýš 16. Když nevíš, klidně tipni – test se zastaví, jakmile otázky začnou být moc těžké.</p>
-    <div class="quiz-card"><div class="sent">${esc(q.ask)}</div>${q.sub ? `<div class="ro">${esc(q.sub)}</div>` : ''}${q.note && T.ans !== null ? `<p class="muted">${esc(q.note)}</p>` : ''}</div>
-    <div class="opts">${q.opts.map((o, k) => `<button class="opt ${T.ans === null ? '' : k === q.right ? 'right' : k === T.ans ? 'wrong' : ''}" data-pt="ans" data-k="${k}">${esc(o)}${q.subs?.[k] ? `<small>${esc(q.subs[k])}</small>` : ''}</button>`).join('')}</div>
+    <div class="pt-q"><span class="pt-lab">${q.kind === 'word' ? 'Slovo' : q.kind === 'sent' ? 'Česky' : 'Věta'}</span><div class="sent ${lang === 'ja' && q.kind !== 'sent' ? 'jp' : ''}">${esc(q.ask)}</div>${q.sub ? `<div class="ro">${esc(q.sub)}</div>` : ''}${q.note && T.ans !== null ? `<p class="muted">${esc(q.note)}</p>` : ''}</div>
+    <p class="pt-pick">↓ Vyber odpověď</p>
+    <div class="opts pt-opts">${q.opts.map((o, k) => `<button class="opt ${T.ans === null ? '' : k === q.right ? 'right' : k === T.ans ? 'wrong' : ''}" data-pt="ans" data-k="${k}">${esc(o)}${q.subs?.[k] ? `<small>${esc(q.subs[k])}</small>` : ''}</button>`).join('')}</div>
     ${T.ans !== null ? `<button class="btn primary wide" data-pt="next">Další</button>` : ''}
     <button class="btn ghost small" data-pt="quit">Ukončit test</button>
   </section>`;

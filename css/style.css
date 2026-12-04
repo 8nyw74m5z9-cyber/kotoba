@@ -1080,7 +1080,12 @@ i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10p
 .rp-done { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #e6f6ee; color: #145c3e; font-size: 14px; }
 .rp-done p { margin: 4px 0 0; }
 .hint-pool { opacity: .85; pointer-events: none; }
-.placement .quiz-card .sent { font-size: 22px; }
+.pt-q { position: relative; margin: 16px 0 6px; padding: 26px 18px 20px; border-radius: 22px; text-align: center; background: color-mix(in srgb, var(--accent) 22%, transparent); border: 2px solid var(--accent); }
+.pt-q .sent { font-size: 30px; font-weight: 700; line-height: 1.25; }
+.pt-q .ro { margin-top: 4px; opacity: .75; }
+.pt-lab { position: absolute; top: -11px; left: 50%; transform: translateX(-50%); padding: 2px 12px; border-radius: 999px; background: var(--accent); color: #fff; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.pt-pick { margin: 14px 0 6px; font-size: 13px; color: var(--muted); text-align: center; letter-spacing: .03em; }
+.pt-opts .opt { font-size: 17px; padding: 13px 12px; }
 .placement .opt small { display: block; font-size: 12px; opacity: .7; margin-top: 3px; }
 .placement.center { text-align: center; }
 .placement .list { text-align: left; margin: 14px 0; }
