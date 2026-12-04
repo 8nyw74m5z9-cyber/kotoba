@@ -55,3 +55,5 @@ Nová verze se načte po zavření a znovuotevření aplikace. Při každém nah
 - **Společný cíl týdne** (Přehled): součet lekcí za týden všech propojených; klepnutím změníš cíl.
 - **Moje věty** z překladače se objevují v denní lekci k opakování.
 - **Záloha** (Nastavení → Data): Uložit zálohu = soubor .json (bez API klíče), Obnovit = nahradí pokrok v telefonu.
+
+- js/garden.js – Zahrádka (strom, kapky, obchůdek, denní dárek); js/sounds.js – EN Výslovnost (zvuky + minimální dvojice).
