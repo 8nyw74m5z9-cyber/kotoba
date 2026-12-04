@@ -1,6 +1,7 @@
 // Hry → „Na cesty“ (poslech do sluchátek: slovo → pauza → překlad) a „Gramatika“ (trenažér časování,
 // částic, nepravidelných sloves a malých slov). Obojí bere hlavně to, co už uživatel umí.
 import { SENTENCES } from './data.js';
+import { TENSES } from './tenses.js';
 import { knownTokens, coverage, PART, glossHtml, tnorm } from './lesson.js';
 
 let C = null;
@@ -183,15 +184,26 @@ function fillQ() {
   const opts = shuffle([right, ...shuffle(grp.filter(x => x !== right)).slice(0, 3)]);
   return { kind: 'fill', s, idx, right, opts, ans: null };
 }
-const newQ = () => ({ conj: conjQ, part: partQ, irr: irrQ, fill: fillQ }[G.mode]());
+// ČASY – skládání vět v daném anglickém čase (tenses.js)
+const tnormT = t => t.toLowerCase().replace(/[.,!?]/g, '');
+function tenseQ() {
+  const t = G.tense === 'mix' || !G.tense ? pick(TENSES) : TENSES.find(x => x.id === G.tense);
+  let pair = pick(t.sents); if (pair === G.lastT && t.sents.length > 1) pair = t.sents.find(x => x !== pair);
+  G.lastT = pair;
+  const [cz, en] = pair.split('|'), toks = en.split(' '), have = new Set(toks.map(tnormT));
+  const extra = shuffle(t.wrong.filter(w => !have.has(w))).slice(0, 2);
+  return { kind: 'tense', t, cz, en, toks, pool: shuffle([...toks, ...extra].map((x, k) => ({ t: x, k }))), built: [], hint: false, ans: null };
+}
+const newQ = () => ({ conj: conjQ, part: partQ, irr: irrQ, fill: fillQ, tense: tenseQ }[G.mode]());
 
 export function renderGram() {
   const lang = C.S.lang;
-  if (G.lang !== lang) { G.lang = lang; G.mode = lang === 'ja' ? 'conj' : 'irr'; G.q = null; G.score = [0, 0]; }
+  if (G.lang !== lang) { G.lang = lang; G.mode = lang === 'ja' ? 'conj' : 'tense'; G.q = null; G.score = [0, 0]; }
   if (!G.q) G.q = newQ();
-  const q = G.q, modes = lang === 'ja' ? [['conj', 'Časování sloves'], ['part', 'Částice']] : [['irr', 'Nepravidelná slovesa'], ['fill', 'Doplň slovo']];
+  const q = G.q, modes = lang === 'ja' ? [['conj', 'Časování sloves'], ['part', 'Částice']] : [['tense', 'Časy'], ['irr', 'Nepravidelná slovesa'], ['fill', 'Doplň slovo']];
   const seg = `<div class="seg">${modes.map(([v, n]) => `<button class="${G.mode === v ? 'on' : ''}" data-p="gmode" data-v="${v}">${n}</button>`).join('')}</div>`;
   let card = '', expl = '';
+  if (q.kind === 'tense') return renderTense(seg, q);
   if (q.kind === 'conj') {
     card = `<p class="small muted">${esc(q.v.w.cz)}</p><div class="sent big">${esc(q.v.kana)}</div><p class="gram-ask">→ <b>${esc(q.label)}</b></p>${q.note ? `<p class="small muted">${esc(q.note)}</p>` : ''}`;
     expl = `<p class="small"><b>${esc(q.v.kana)} → ${esc(q.right)}</b></p><p class="small">${esc(ruleText(q.v, q.f))}</p>`;
@@ -214,7 +226,32 @@ export function renderGram() {
       <button class="btn primary wide" data-p="gnext">Další</button>` : ''}`;
   return { title: 'Gramatika', body };
 }
+function renderTense(seg, q) {
+  const chips = `<div class="chips tense-chips">${[['mix', 'Mix všech'], ...TENSES.map(t => [t.id, t.name])].map(([v, n]) => `<button class="chip ${(G.tense || 'mix') === v ? 'on' : ''}" data-p="gtense" data-v="${v}">${esc(n)}</button>`).join('')}</div>`;
+  const used = new Set(q.built.map(b => b.k)), ok = q.ans === 'ok';
+  const rule = `<p class="small"><b>${esc(q.t.name)} – ${esc(q.t.en)}</b></p><p class="small">Tvoření: ${esc(q.t.form)}</p><p class="small">Kdy: ${esc(q.t.use)}</p><p class="small muted">Signální slova: ${esc(q.t.signal)}</p>`;
+  const body = `${seg}${chips}<p class="muted center-text">${G.score[0]} / ${G.score[1]} správně</p>
+    <div class="quiz-card gram-q"><p class="gram-ask">Čas: <b>${esc(q.t.name)}</b> <small class="muted">(${esc(q.t.en)})</small></p><p class="cz-sent">${esc(q.cz)}</p></div>
+    <div class="slots ${q.ans ? (ok ? 'ok' : 'no') : ''}">${q.built.map(b => `<button class="tok on" data-p="gunb" data-k="${b.k}">${esc(b.t)}</button>`).join('') || '<span class="muted small">Klepej na slova dole…</span>'}</div>
+    ${q.ans ? `${ok ? '' : `<div class="solution"><div class="sent">${esc(q.en)}</div></div>`}
+      <div class="coach"><span class="asst-av coach-av">${C.coach().icon}</span><div class="coach-say"><small>${esc(C.coach().name)}</small><p>${ok ? 'Přesně tak!' : 'Skoro. Správně je: <b>' + esc(q.en) + '</b>'}</p>${rule}</div></div>
+      <button class="btn primary wide" data-p="gnext">Další</button>`
+    : `<div class="pool">${q.pool.map(p => `<button class="tok ${used.has(p.k) ? 'used' : ''}" data-p="gtok" data-k="${p.k}">${esc(p.t)}</button>`).join('')}</div>
+      ${q.hint ? `<div class="coach"><span class="asst-av coach-av">${C.coach().icon}</span><div class="coach-say"><small>${esc(C.coach().name)}</small>${rule}</div></div>` : ''}
+      <div class="two"><button class="btn soft" data-p="ghint">💡 Jak se tvoří</button><button class="btn primary" data-p="gcheck" ${q.built.length ? '' : 'disabled'}>Zkontrolovat</button></div>`}`;
+  return { title: 'Gramatika', body };
+}
 function gramAct(a, el) {
+  const q = G.q;
+  if (a === 'gtense') { G.tense = el.dataset.v; G.q = null; return rerender(); }
+  if (a === 'gtok') { if (q.ans) return; const p = q.pool.find(x => x.k === +el.dataset.k); if (p && !q.built.includes(p)) q.built.push(p); return rerender(); }
+  if (a === 'gunb') { if (q.ans) return; q.built = q.built.filter(x => x.k !== +el.dataset.k); return rerender(); }
+  if (a === 'ghint') { q.hint = !q.hint; return rerender(); }
+  if (a === 'gcheck') {
+    const ok = q.built.map(b => b.t).join(' ') === q.en;
+    q.ans = ok ? 'ok' : 'no'; G.score[1]++; if (ok) G.score[0]++; C.xp(ok ? (q.hint ? 2 : 3) : 0); C.markActive(); C.say(q.en);
+    return rerender();
+  }
   if (a === 'gmode') { G.mode = el.dataset.v; G.q = null; return rerender(); }
   if (a === 'gnext') { G.q = newQ(); return rerender(); }
   if (a === 'gans') {
