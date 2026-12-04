@@ -9,10 +9,10 @@ import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusTo
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
 import { renderSounds, soundsAct } from './sounds.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
-import { initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
+import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 40';
+export const VERSION = '4. 12. – 41';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -63,7 +63,7 @@ function streak() {
 // ---------- hlavička a navigace ----------
 const TABS = [
   ['home', 'Přehled', '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/>'],
-  ['cards', 'Slovíčka', '<rect x="3.5" y="6" width="13" height="14" rx="2.5"/><path d="M8 3.5h10a2.5 2.5 0 0 1 2.5 2.5v11"/>'],
+  ['cards', 'Učivo', '<rect x="3.5" y="6" width="13" height="14" rx="2.5"/><path d="M8 3.5h10a2.5 2.5 0 0 1 2.5 2.5v11"/>'],
   ['kana', 'Písmo', '<path d="M5 7h10M10 4v4c0 5-2 9-5 11M8 12c2 3 6 6 11 7M16 10c1 1.5 2.5 3 4 3.5"/>'],
   ['sounds', 'Výslovnost', '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>'],
   ['listen', 'Hry', '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1" fill="currentColor"/><circle cx="17.5" cy="13.8" r="1" fill="currentColor"/>'],
@@ -254,12 +254,24 @@ function wordFace(w, big) {
 const fold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 const focus = () => store.get('focus.' + S.lang, []);
 
+// Učivo = Slovíčka | Gramatika (Robert: gramatiku do spodní lišty, společný název)
+const subSeg = () => `<div class="seg learn-seg">${[['words', 'Slovíčka'], ['gram', 'Gramatika']].map(([v, n]) => `<button class="${(S.cardsSub || 'words') === v ? 'on' : ''}" data-a="csub" data-v="${v}">${n}</button>`).join('')}</div>`;
+function renderGrammarPage() {
+  const g = renderGram();
+  view.innerHTML = `<section class="page">
+    <p class="eyebrow">Učivo</p><h1>Gramatika</h1>${subSeg()}
+    <h3 class="section">Trenažér</h3>${g.body}
+    <h3 class="section">Gramatika k lekcím</h3>
+    <div class="list gram">${CATS[S.lang].filter(c => GRAMMAR[S.lang][c]).map(c => `<details class="row-d"><summary><b>${CATS[S.lang].indexOf(c) + 1}. ${esc(c)}</b><span class="chev">›</span></summary><p>${esc(GRAMMAR[S.lang][c])}</p></details>`).join('')}</div>
+  </section>`;
+}
 function renderCards() {
   const s = S.sess;
+  if (!s && S.cardsSub === 'gram') return renderGrammarPage();
   if (!s) {
     const data = srs();
     view.innerHTML = `<section class="page">
-      <p class="eyebrow">Slovíčka</p><h1>Co procvičíme?</h1>
+      <p class="eyebrow">Učivo</p><h1>Slovíčka</h1>${subSeg()}
       <div class="two tools"><button class="btn soft" data-a="go" data-t="translate">🔁 Překladač vět</button><button class="btn soft" data-a="dictgo">🔎 Slovník</button></div>
       <div class="list">
         <button class="row" data-a="start" data-cat=""><span><b>Všechny okruhy</b><small>${buildQueue('').length} karet připraveno</small></span><span class="chev">›</span></button>
@@ -269,8 +281,6 @@ function renderCards() {
       <button class="btn soft wide" data-a="go" data-t="program">🎯 Můj program – úroveň, co cvičit, situace</button>
       <p class="muted small">Vyber témata – nová slovíčka v denní lekci pak budou jen z nich. Když nic nevybereš, jde se postupně podle kurzu.</p>
       <div class="chips focus">${CATS[S.lang].map(c => `<button class="chip ${focus().includes(c) ? 'on' : ''}" data-a="focus" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
-      <h3 class="section">Gramatika k lekcím</h3>
-      <div class="list gram">${CATS[S.lang].filter(c => GRAMMAR[S.lang][c]).map(c => `<details class="row-d"><summary><b>${CATS[S.lang].indexOf(c) + 1}. ${esc(c)}</b><span class="chev">›</span></summary><p>${esc(GRAMMAR[S.lang][c])}</p></details>`).join('')}</div>
       <h3 class="section" id="dict">Slovník <small>${L().words.length} slov</small></h3>
       <input id="dictQ" class="search" type="search" autocomplete="off" placeholder="${S.lang === 'ja' ? 'Hledej česky, japonsky nebo v romaji…' : 'Hledej česky nebo anglicky…'}">
       <div class="list dict">${L().words.map(w => `<button class="row" data-a="sayid" data-id="${w.id}" data-q="${esc(fold([w.cz, w.t, w.kana, w.ro].join(' ')))}">
@@ -905,6 +915,7 @@ const ACTIONS = {
   prtrain: el => { if (!programAct('prtrain', el, S.lang)) return toast('Aspoň jedna věc musí zůstat zapnutá'); renderProgram(view, S.lang); },
   prsit: el => { programAct('prsit', el, S.lang); renderProgram(view, S.lang); },
   prclear: el => { programAct('prclear', el, S.lang); renderProgram(view, S.lang); },
+  csub: el => { S.cardsSub = el.dataset.v; renderCards(); },
   allunits: () => document.getElementById('all-units')?.scrollIntoView({ behavior: 'smooth' }),
   game: el => { S.lis.mode = el.dataset.v; S.lis.q = null; go('listen'); },
   flip: () => { if (!S.sess.flipped) { S.sess.flipped = true; render(); if (S.sess.dir === 'bw' && S.settings.autoSpeak) sayWord(L().words.find(w => w.id === S.sess.queue[0])); } },
@@ -1036,6 +1047,6 @@ function soundsCtx() { return { view, store, say, xp, markActive, ICON_SPEAK }; 
 migrateSettings();
 initGarden({ store, toast, confetti, view, today, streak, lessonDoneToday });
 onXp(addDrops);
-initPractice({ S, L, srs, say, speakCz: t => speak(t, 'cs-CZ', S.settings.rate), xp, markActive, toast, renderListen,
+initPractice({ S, L, srs, say, speakCz: t => speak(t, 'cs-CZ', S.settings.rate), xp, markActive, toast, renderListen, renderCards,
   coach: () => { const a = assistant(S.settings, S.lang); return { icon: a.icon, name: a.name + ' · instruktor' }; } });
 initExtra({ S, L, LANGS, store, srs, say, sayWord, speak: (t, g) => speak(t, tts(), S.settings.rate, g), wordFace, tipBox, xp, markActive, toast, confetti, ICON_SPEAK, renderListen, avHtml, langStats, streak, pushNow });

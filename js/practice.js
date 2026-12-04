@@ -13,7 +13,7 @@ const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.r
 const pick = a => a[Math.random() * a.length | 0];
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const learned = () => { const d = C.srs(); return C.L().words.filter(w => d[w.id]?.reps > 0); };
-const rerender = () => { if (C.S.tab === 'listen') C.renderListen(); };
+const rerender = () => { if (C.S.tab === 'listen') C.renderListen(); else if (C.S.tab === 'cards') C.renderCards(); };
 
 // =====================================================================
 // NA CESTY – poslech bez koukání: cizí slovo, pauza, česky, ještě jednou cizí
