@@ -891,3 +891,19 @@ html body.dark .tabs.tabs::before, html body.dark .tabs.tabs::after { opacity: 0
 html body.dark .tabs.tabs button { color: #d1d1d6; }
 html body.dark .tabs.tabs button.on { color: #fff; background: color-mix(in srgb, var(--accent) 55%, transparent) !important; }
 html body.dark .btn.soft { color: color-mix(in srgb, var(--accent) 55%, #fff); }
+
+/* ---------- instruktor v lekci ---------- */
+.coach { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; text-align: left; animation: rise .3s ease both; }
+.coach-av { width: 40px !important; height: 40px !important; font-size: 24px !important; flex: none; }
+.coach-say { flex: 1; background: var(--surface); border-radius: 4px 18px 18px 18px; padding: 10px 14px; box-shadow: 0 2px 10px rgba(0,0,0,.06); }
+.coach-say > small { display: block; font-weight: 700; color: var(--accent); font-size: 11px; letter-spacing: .04em; margin-bottom: 2px; }
+.coach-say p { margin: 4px 0; }
+:is(body.bg-live, body.bg-theme) .coach-say { background: color-mix(in srgb, var(--surface) 70%, transparent); backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.gloss { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.gl { display: inline-flex; flex-direction: column; align-items: center; padding: 5px 9px; border-radius: 10px; background: var(--accent-soft); min-width: 44px; }
+.gl b { font-size: 17px; font-weight: 600; }
+.gl small { font-size: 11px; color: var(--muted); text-align: center; max-width: 120px; line-height: 1.2; }
+.gl.part { background: color-mix(in srgb, #f5b84a 22%, transparent); }
+body.dark .gl { background: rgba(255,255,255,.08); }
+.tok small { display: block; font-size: 10px; color: var(--muted); font-weight: 500; line-height: 1.1; margin-top: 2px; max-width: 110px; }
+.lesson-end .coach { margin-top: 18px; }

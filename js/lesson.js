@@ -67,7 +67,8 @@ export function startLesson(ctx) {
   const kinds = ['build', ...(nBuild > 1 ? ['build'] : []), 'choose', 'hear', 'shadow'];
   kinds.slice(0, sents.length).forEach((type, k) => steps.push({ type, s: sents[k] }));
 
-  L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx };
+  if (steps.length) steps.unshift({ type: 'coach' });
+  L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
   prepare();
   return L;
 }
@@ -78,10 +79,12 @@ const FREE = {
   ja: ('は が を に で と も の へ か ね よ や な より から まで です ですか でした でしょう ではない じゃない だ だよ ' +
     'ます ません ました ましょう います いません いました いる ある あります ありません ありました ない する します しません しました しましょう して した したい しない ' +
     'この その あの どの これ それ あれ どれ ここ そこ あそこ こと もの ' +
-    'プラハ アンナ とうきょう ふじさん チェコ').split(' '),
+    'では には とは でも も じゃ る ねえ よると によると ' +
+    'プラハ アンナ とうきょう ふじさん チェコ ブルノ きょうと おおさか なら ノヴァーコヴァー インスタ エス エム エル').split(' '),
   en: ("a an the is are am was were be been being i you he she it we they me him us them my your his her our their its to of and or but " +
     "in on at for with from by about this that these those there here not no do does did have has had will would shall should can could " +
-    "let's some any more much many all very so too than what who how where when why which prague brno anna japan sparta").split(' '),
+    "let's some any more much many all very so too than what who how where when why which doing going " +
+    "prague brno anna japan sparta novák instagram").split(' '),
 };
 let L_known = null;
 const FREE_SET = { ja: new Set(FREE.ja), en: new Set(FREE.en) };
@@ -90,30 +93,32 @@ const tnorm = (t, lang) => lang === 'en' ? t.toLowerCase().replace(/[.,!?;:"“�
 const IROW = { う: 'い', く: 'き', ぐ: 'ぎ', す: 'し', つ: 'ち', ぬ: 'に', ぶ: 'び', む: 'み', る: 'り' };
 const AROW = { う: 'わ', く: 'か', ぐ: 'が', す: 'さ', つ: 'た', ぬ: 'な', ぶ: 'ば', む: 'ま', る: 'ら' };
 const TE = { う: 'って', つ: 'って', る: 'って', む: 'んで', ぶ: 'んで', ぬ: 'んで', く: 'いて', ぐ: 'いで', す: 'して' };
-const MASU = ['ます', 'ません', 'ました', 'ましょう', 'ませんでした', 'たい', 'に', 'ながら'];
+const MASU = ['', 'ます', 'ません', 'ました', 'ましょう', 'ませんでした', 'たい', 'に', 'ながら'];
+const EROW = { う: 'え', く: 'け', ぐ: 'げ', す: 'せ', つ: 'て', ぬ: 'ね', ぶ: 'べ', む: 'め', る: 'れ' };
 function conj(w, k) {
   const last = w.slice(-1);
-  if (w.length >= 2 && last === 'い') { const s = w.slice(0, -1); ['く', 'くない', 'かった', 'くて', 'くなかった', 'そう'].forEach(x => k.add(s + x)); }
+  if (w.length >= 2 && last === 'い') { const s = w.slice(0, -1); ['く', 'くない', 'かった', 'くて', 'くなかった', 'そう', 'すぎます', 'すぎる', 'ければ'].forEach(x => k.add(s + x)); }
   if (w.length < 2 || !IROW[last]) return;
   const s = w.slice(0, -1);
-  if (last === 'る') { MASU.forEach(x => k.add(s + x)); ['て', 'た', 'ない', 'なかった', 'られる'].forEach(x => k.add(s + x)); }
+  if (last === 'る') { MASU.slice(1).forEach(x => k.add(s + x)); ['て', 'た', 'ない', 'なかった', 'ないで', 'なければ', 'られる', 'られます', 'れば', 'よう'].forEach(x => k.add(s + x)); }
   const i = s + IROW[last], te = w === 'いく' ? 'いって' : s + TE[last];
   MASU.forEach(x => k.add(i + x)); k.add(te); k.add(te.slice(0, -1) + (te.endsWith('で') ? 'だ' : 'た'));
-  k.add(s + AROW[last] + 'ない'); k.add(s + AROW[last] + 'なかった'); k.add(te + 'いる'); k.add(te + 'います');
+  ['ない', 'なかった', 'ないで', 'なければ'].forEach(x => k.add(s + AROW[last] + x));
+  ['る', 'ます', 'ません', 'ば'].forEach(x => k.add(s + EROW[last] + x)); // はらえます, おりれば k.add(te + 'いる'); k.add(te + 'います');
 }
 function knownTokens(lang, ws) {
   const k = new Set(FREE[lang]);
   ws.forEach(w => (lang === 'ja' ? [w.t, ...(w.kana || '').split(' ')] : w.t.split(/[ /]+/)).forEach(t => {
     t = t && tnorm(t, lang); if (!t) return; k.add(t);
-    if (lang === 'ja') { conj(t, k); if (t.endsWith('する')) conj(t, k), conj('する', k); }
+    if (lang === 'ja') { conj(t, k); if (t.endsWith('する') && t.length > 2) k.add(t.slice(0, -2)); }
   }));
-  if (lang === 'ja') { conj('する', k); if (k.has('くる')) ['きます', 'きません', 'きました', 'きて', 'きた', 'こない', 'きたい'].forEach(x => k.add(x)); }
+  if (lang === 'ja') { conj('する', k); ['しなければ', 'しても'].forEach(x => k.add(x)); if (k.has('くる')) ['きます', 'きません', 'きました', 'きて', 'きた', 'こない', 'きたい'].forEach(x => k.add(x)); }
   return k;
 }
 const IRREG = { has: 'have', had: 'have', got: 'get', went: 'go', gone: 'go', came: 'come', saw: 'see', seen: 'see', ate: 'eat', drank: 'drink', bought: 'buy',
   told: 'tell', took: 'take', taken: 'take', gave: 'give', found: 'find', made: 'make', said: 'say', thought: 'think', left: 'leave', met: 'meet', won: 'win',
   lost: 'lose', felt: 'feel', paid: 'pay', sent: 'send', wrote: 'write', written: 'write', spoke: 'speak', broke: 'break', forgot: 'forget', knew: 'know',
-  slept: 'sleep', bit: 'bite', better: 'good', best: 'good', worse: 'bad', worst: 'bad', children: 'child', people: 'person', men: 'man', women: 'woman' };
+  slept: 'sleep', bit: 'bite', eaten: 'eat', forgotten: 'forget', fallen: 'fall', fell: 'fall', lay: 'lie', better: 'good', best: 'good', worse: 'bad', worst: 'bad', children: 'child', people: 'person', men: 'man', women: 'woman' };
 function enKnown(t, known) {
   if (known.has(t)) return true;
   if (t.includes("'")) { // I've, isn't, can't, Let's…
@@ -124,17 +129,101 @@ function enKnown(t, known) {
   const c = [t.replace(/s$/, ''), t.replace(/es$/, ''), t.replace(/ies$/, 'y'), t.replace(/ied$/, 'y'), t.replace(/ed$/, ''), t.replace(/d$/, ''), t.replace(/ing$/, ''),
     t.replace(/ing$/, 'e'), t.replace(/(.)\1ing$/, '$1'), t.replace(/(.)\1ed$/, '$1'), t.replace(/er$/, ''), t.replace(/est$/, ''), t.replace(/r$/, ''), t.replace(/st$/, ''),
     t.replace(/(.)\1er$/, '$1'), t.replace(/(.)\1est$/, '$1'), t.replace(/ier$/, 'y'), t.replace(/iest$/, 'y'), t.replace(/ly$/, ''), t.replace(/ily$/, 'y')];
-  return c.some(x => x !== t && x.length > 2 && known.has(x) && !FREE_SET.en.has(x));
+  return c.some(x => x !== t && x.length > 1 && known.has(x) && !FREE_SET.en.has(x));
 }
+// číslovky s počítadly: さんじ, にまい, じゅっぷん, にじゅうごさい… – naučené s lekcí Čísla
+const NUM = '(?:いち|いっ|に|さん|よん|よ|し|ご|ろく|ろっ|なな|しち|はち|はっ|きゅう|く|じゅう|じゅっ|ひゃく|びゃく|ぴゃく|せん|ぜん|まん)';
+const CNT = '(?:じ|ふん|ぷん|さい|かい|がい|まい|ほん|ぼん|ぽん|ひき|びき|ぴき|ねん|じかん|えん|ど|にち|じょう|ばん|こ|にん|がつ|ばい|かげつ|しゅうかん)?';
+const NUM_RE = new RegExp('^' + NUM + '+' + CNT + '$');
 function tokKnown(t, known, lang) {
+  if (lang === 'ja' && /[、,]/.test(t)) return t.split(/[、,]/).every(x => tokKnown(x, known, lang));
+  if (lang === 'en' && /^[a-z]+-[a-z]+$/i.test(t.replace(/[.,!?]/g, '')) && !known.has(tnorm(t, lang))) return tnorm(t, lang).split('-').every(x => tokKnown(x, known, lang));
+  if (/^["“„「].*["”」]$/.test(t.replace(/[.,!?]$/, ''))) return true; // citované slovo („pes“, 「dog」)
   t = tnorm(t, lang); if (!t || known.has(t)) return true;
-  if (lang === 'en') return enKnown(t, known);
+  if (lang === 'en') return /^[0-9]+$/.test(t) || enKnown(t, known);
   if (/^[おご]/.test(t) && known.has(t.slice(1))) return true; // おなまえ, おしごと
   if (/[0-9０-９]/.test(t)) return true;
+  if (NUM_RE.test(t) && known.has('いち')) return true;
   return false;
 }
 // věta se hodí, když znám všechna slova a aspoň jedno z nich je opravdové slovíčko (ne jen gramatika)
 function coverage(s, known, lang) { const t = s.tokens; if (t.every(x => FREE_SET[lang].has(tnorm(x, lang)))) return 0; return t.filter(x => tokKnown(x, known, lang)).length / t.length; }
+
+
+// =====================================================================
+// INSTRUKTOR – provází lekcí: na začátku řekne plán, u vět dá nápovědu a rozbor
+// (co které slovo znamená, k čemu je částice), na konci shrne chyby.
+// =====================================================================
+const PART = {
+  ja: { は: 'téma věty – o čem mluvím (čte se „wa“)', が: 'podmět – kdo/co (u すき, ある, いる)', を: 'předmět – co dělám (čte se „o“)', に: 'kam / kdy / komu',
+    で: 'kde se to děje / čím', と: 'a; s (kým)', も: 'také', の: 'přivlastnění – můj, něčí (わたし の = můj)', へ: 'směr – kam (čte se „e“)', か: 'otazník – dělá z věty otázku',
+    ね: '„že?“ – hledám souhlas', よ: 'důraz – „říkám ti“', や: 'a (výčet, ne úplný)', より: 'než (při srovnání)', から: 'od; protože', まで: 'až do',
+    です: 'je / jsem / jsou (zdvořile)', ですか: 'je …? (otázka)', でした: 'byl/a (minulý čas od です)', ます: 'zdvořilé zakončení slovesa', ません: 'zápor: ne(dělám)',
+    ました: 'minulý čas: (u)dělal jsem', ましょう: 'pojďme …', たい: 'chci (dělat)', ない: 'ne (zápor)', この: 'tento (+ věc)', その: 'ten (u tebe)', あの: 'tamten',
+    どの: 'který', これ: 'tohle', それ: 'tohle u tebe / to', あれ: 'tamto', ここ: 'tady', そこ: 'tam (u tebe)', あそこ: 'tamhle', では: 'v (+ důraz)', には: 'v/na (+ důraz)',
+    います: 'je / mám (živé: lidé, zvířata)', いません: 'není (živé)', ありません: 'není / nemám (věci); u です: není', ではありません: 'není', あります: 'je / mám (neživé věci)', します: 'dělám (する)', して: 'tvar -te: dělej / a potom', じゃ: 'ne (じゃ ない = není)', こと: 'věc, to že…' },
+  en: { the: 'člen určitý – ten konkrétní', a: 'člen neurčitý – nějaký, jeden', an: 'člen neurčitý (před samohláskou)', is: 'je', are: 'jsou / jsi', am: 'jsem',
+    was: 'byl/a', were: 'byli / byl jsi', do: 'pomocné sloveso pro otázku a zápor', does: 'pomocné sloveso (on/ona) pro otázku a zápor', did: 'pomocné sloveso v minulém čase',
+    to: 'k, do; před slovesem = „(aby) dělat“', of: 'z, od (český 2. pád)', in: 'v', on: 'na', at: 'u, v (místo, čas)', for: 'pro, na', with: 's', from: 'z, od',
+    i: 'já', you: 'ty / vy', he: 'on', she: 'ona', it: 'to', we: 'my', they: 'oni', my: 'můj', your: 'tvůj / váš', can: 'umím, můžu', will: 'budu (budoucnost)',
+    not: 'ne', this: 'tento, tohle', that: 'ten, tamto', there: 'tam; there is = je tam', what: 'co', where: 'kde', how: 'jak', who: 'kdo', have: 'mám', has: 'má (on/ona)' },
+};
+const GLOSS = { ja: null, en: null };
+function glossIndex(lang) {
+  if (GLOSS[lang]) return GLOSS[lang];
+  const m = new Map();
+  for (const w of LANGS[lang].words) {
+    const forms = knownTokens(lang, [w]);
+    for (const f of forms) if (!FREE_SET[lang].has(f) && !m.has(f)) m.set(f, w);
+  }
+  return (GLOSS[lang] = m);
+}
+// co token znamená: částice / slovíčko (i v jiném tvaru)
+function glossOf(tok, lang) {
+  const t = tnorm(tok, lang);
+  if (PART[lang][t]) return { t: tok, cz: PART[lang][t], part: true };
+  const m = glossIndex(lang);
+  let w = m.get(t);
+  if (!w && lang === 'ja' && /^[おご]/.test(t)) w = m.get(t.slice(1));
+  if (!w && lang === 'en') { for (const [f, ww] of m) if (enKnown(t, new Set([f])) && !FREE_SET.en.has(f)) { w = ww; break; } }
+  if (!w && lang === 'ja' && NUM_RE.test(t)) return { t: tok, cz: 'číslo + počítadlo', part: true };
+  return w ? { t: tok, cz: w.cz + (tnorm(w.t, lang) !== t && (lang === 'en' || (w.kana || '').replace(/ /g, '') !== t) ? ` (z „${lang === 'ja' ? (w.kana || w.t) : w.t}“)` : '') } : { t: tok, cz: '' };
+}
+function glossHtml(tokens, lang) {
+  return `<div class="gloss">${tokens.map(x => { const g = glossOf(x, lang); return `<span class="gl ${g.part ? 'part' : ''}"><b>${esc(x)}</b><small>${esc(g.cz || '—')}</small></span>`; }).join('')}</div>`;
+}
+function coachBubble(html, ctx) {
+  const a = ctx.coach || { icon: '🧑‍🏫', name: 'Instruktor' };
+  return `<div class="coach"><span class="asst-av coach-av">${a.icon}</span><div class="coach-say"><small>${esc(a.name)}</small>${html}</div></div>`;
+}
+function coachIntro() {
+  const S = L.steps, n = t => S.filter(s => s.type === t).length;
+  const fresh = S.filter(s => s.type === 'intro').map(s => s.w), cats = [...new Set(fresh.map(w => w.cat))];
+  const sents = S.filter(s => ['build', 'choose', 'hear', 'shadow'].includes(s.type)).length;
+  const parts = [];
+  if (n('review')) parts.push(`zopakujeme <b>${n('review')}</b> ${n('review') === 1 ? 'slovíčko' : n('review') < 5 ? 'slovíčka' : 'slovíček'}`);
+  if (fresh.length) parts.push(`naučíš se <b>${fresh.length}</b> ${fresh.length < 5 ? 'nová slova' : 'nových slov'}${cats.length ? ` z lekce <b>${esc(cats.join(', '))}</b>` : ''}`);
+  if (sents) parts.push(`procvičíš <b>${sents}</b> ${sents < 5 ? 'věty' : 'vět'} – jen ze slov, která už znáš`);
+  const tip = !sents && fresh.length ? 'Věty přijdou, až budeš mít pár slov. Teď si hlavně poslechni výslovnost a zkus slova říct nahlas.'
+    : 'Když si nebudeš jistý/á, ťukni na 💡 – ukážu ti, co které slovo znamená.';
+  return coachBubble(`<p>${parts.length ? 'Plán na dnes: ' + parts.join(', ') : 'Dnes si jen zopakujeme, co umíš'}.</p><p class="muted small">${tip}</p>`, L.ctx);
+}
+function sentNote(s, lang) {
+  // jedna gramatická poznámka – první částice ve větě, kterou má smysl vysvětlit
+  const tok = s.tokens.map(t => tnorm(t, lang)).find(t => PART[lang][t] && !['です', 'the', 'a', 'is', 'i', 'you'].includes(t));
+  return tok ? `<p class="small"><b>${esc(tok)}</b> = ${esc(PART[lang][tok])}</p>` : '';
+}
+function coachEnd() {
+  const miss = [...new Map((L.miss || []).map(w => [w.id, w])).values()], ms = L.missS || [];
+  const lang = L.ctx.lang;
+  let html;
+  if (!miss.length && !ms.length) html = '<p>Bez jediné chyby. Klobouk dolů! Zítra přidám o něco víc.</p>';
+  else html = `<p>Tohle ještě chce čas – zítra se k tomu vrátíme:</p>
+    ${miss.length ? `<div class="chips">${miss.map(w => `<span class="chip">${esc(lang === 'ja' ? (w.kana || w.t) : w.t)} = ${esc(w.cz)}</span>`).join('')}</div>` : ''}
+    ${ms.map(s => `<p class="small">„${esc(s.cz)}“ → <b>${esc(s.t)}</b></p>`).join('')}
+    <p class="muted small">Tip: chyby se ukládají do Her → Chyby, můžeš je projet ještě dnes.</p>`;
+  return coachBubble(html, L.ctx);
+}
 
 function newToday(lang) {
   const n = store.get('new.' + lang, { day: 0, n: 0 });
@@ -166,7 +255,7 @@ function feedback(ok) {
   L.answered = true; L.ok = ok;
   const cur = L.steps[L.i]; if (cur?.w) L.ctx.noteAnswer?.(cur.w.id, ok);
   if (ok) { L.right++; award(3); L.msg = L.ctx.lang === 'ja' && Math.random() < 0.35 ? pick(PRAISE_JA) : pick(PRAISE); }
-  else { award(1); L.msg = pick(COMFORT); }
+  else { award(1); L.msg = pick(COMFORT); if (cur?.w) L.miss.push(cur.w); if (cur?.s) L.missS.push(cur.s); }
 }
 
 const sentText = s => s.t;
@@ -185,7 +274,9 @@ export function renderLesson() {
   const fb = L.answered ? `<div class="fb ${L.ok ? 'good' : 'soft'}">${esc(L.msg)}</div>` : '';
   let body = '';
 
-  if (st.type === 'review') {
+  if (st.type === 'coach') {
+    body = `<p class="lesson-kind">Dnešní lekce</p>${coachIntro()}<button class="btn primary wide" data-l="next">Jdeme na to</button>`;
+  } else if (st.type === 'review') {
     body = `<p class="lesson-kind">Vzpomeneš si?</p>
       <div class="flash lesson-card ${L.flipped ? 'flipped' : ''}">
         <div class="pic">${st.w.pic}</div>${wordFace(st.w, true)}
@@ -236,16 +327,18 @@ export function renderLesson() {
     body = `<p class="lesson-kind">Slož větu</p>
       <div class="quiz-card"><p class="cz-sent">${esc(st.s.cz)}</p></div>
       <div class="slots ${L.answered ? (L.ok ? 'ok' : 'no') : ''}">${L.built.map(b => `<button class="tok on" data-l="unb" data-k="${b.k}">${esc(b.t)}</button>`).join('') || '<span class="muted small">Klepej na slova dole…</span>'}</div>
-      ${L.answered ? `${!L.ok ? `<div class="solution">${sentFace(st.s, lang, settings.romaji)}</div>` : (lang === 'ja' && settings.romaji ? `<div class="ro center-text">${esc(st.s.ro)}</div>` : '')}${fb}${next}`
-        : `<div class="pool">${st.pool.map(p => `<button class="tok ${used.has(p.k) ? 'used' : ''}" data-l="bld" data-k="${p.k}">${esc(p.t)}</button>`).join('')}</div>
-           <button class="btn primary wide" data-l="check" ${L.built.length ? '' : 'disabled'}>Zkontrolovat</button>`}`;
+      ${L.answered ? `${!L.ok ? `<div class="solution">${sentFace(st.s, lang, settings.romaji)}</div>` : (lang === 'ja' && settings.romaji ? `<div class="ro center-text">${esc(st.s.ro)}</div>` : '')}${fb}
+          ${coachBubble(`<p class="small">${L.ok ? 'Rozbor věty:' : 'Podívej, jak je věta poskládaná:'}</p>${glossHtml(st.s.tokens, lang)}${sentNote(st.s, lang)}`, L.ctx)}${next}`
+        : `<div class="pool">${st.pool.map(p => `<button class="tok ${used.has(p.k) ? 'used' : ''}" data-l="bld" data-k="${p.k}">${esc(p.t)}${st.hint ? `<small>${esc(glossOf(p.t, lang).cz || '')}</small>` : ''}</button>`).join('')}</div>
+           ${st.hint >= 1 ? coachBubble(`<p class="small">${st.hint === 1 ? 'Pod slovy máš jejich význam. Začni slovem, které odpovídá začátku české věty.' : (L.ctx.coach?.g === 'm' ? 'Dal' : 'Dala') + ' jsem ti další slovo na správné místo.'}${lang === 'ja' ? ' V japonštině jde sloveso až na konec.' : ''}</p>`, L.ctx) : ''}
+           <div class="two"><button class="btn soft" data-l="hint">💡 Nápověda</button><button class="btn primary" data-l="check" ${L.built.length ? '' : 'disabled'}>Zkontrolovat</button></div>`}`;
   } else if (st.type === 'choose') {
     body = `<p class="lesson-kind">Jak se to řekne?</p>
       <div class="quiz-card"><p class="cz-sent">${esc(st.s.cz)}</p></div>
       <div class="opts">${st.opts.map((o, k) => {
         const c = L.answered ? (o === st.s ? 'right' : (k === L.pickedK ? 'wrong' : '')) : '';
         return `<button class="opt ${c}" data-l="ch" data-k="${k}">${esc(sentText(o))}${lang === 'ja' && settings.romaji ? `<small>${esc(o.ro)}</small>` : ''}</button>`;
-      }).join('')}</div>${fb}${L.answered ? next : ''}`;
+      }).join('')}</div>${fb}${L.answered ? (L.ok ? '' : coachBubble(`<p class="small">Správně je:</p>${glossHtml(st.s.tokens, lang)}${sentNote(st.s, lang)}`, L.ctx)) + next : ''}`;
   } else if (st.type === 'hear') {
     body = `<p class="lesson-kind">Co zaznělo?</p>
       <div class="quiz-card"><button class="play" data-l="says" aria-label="Přehrát">${ICON_SPEAK}</button>
@@ -253,7 +346,7 @@ export function renderLesson() {
       <div class="opts">${st.opts.map((o, k) => {
         const c = L.answered ? (o === st.s ? 'right' : (k === L.pickedK ? 'wrong' : '')) : '';
         return `<button class="opt ${c}" data-l="ch" data-k="${k}">${esc(o.cz)}</button>`;
-      }).join('')}</div>${fb}${L.answered ? next : ''}`;
+      }).join('')}</div>${fb}${L.answered ? coachBubble(`<p class="small">${L.ok ? 'Přesně. Slovo od slova:' : 'Zaznělo tohle – slovo od slova:'}</p>${glossHtml(st.s.tokens, lang)}`, L.ctx) + next : ''}`;
   }
   view.innerHTML = `<section class="page lesson">${head}${body}</section>`;
   bind();
@@ -276,7 +369,7 @@ function finish() {
     markActive();
     setTimeout(confetti, 80);
   }
-  const total = L.steps.filter(s => !['intro', 'review', 'gram', 'shadow'].includes(s.type)).length;
+  const total = L.steps.filter(s => !['coach', 'intro', 'review', 'gram', 'shadow'].includes(s.type)).length;
   const lines = ['Krásná práce! Každý den kousek a půjde to samo.', 'Hotovo! Mozek si teď nová slovíčka uloží.', 'Zvládnuto! Zítra to bude zase o kousek lehčí.', 'Super! Na pomalé tempo není nic špatného.'];
   view.innerHTML = `<section class="page center lesson-end">
     <div class="big-emoji">${lang === 'ja' ? '🌸' : '🌟'}</div>
@@ -286,6 +379,7 @@ function finish() {
       <div class="stat"><b>+${L.xp}</b><span>bodů</span></div>
       <div class="stat"><b>${L.right}/${total}</b><span>správně</span></div>
     </div>
+    ${coachEnd()}
     <button class="btn primary wide" data-l="quit">Hotovo</button></section>`;
   bind();
 }
@@ -308,6 +402,7 @@ function bind() {
     if (a === 'flip') { L.flipped = true; if (st.type === 'phr' && L.ctx.settings.autoSpeak) say(st.p.t); return renderLesson(); }
     if (a === 'rev') {
       const g = +el.dataset.g, data = store.get('srs.' + lang, {});
+      if (!g) L.miss.push(st.w);
       data[st.w.id] = schedule(data[st.w.id], g);
       store.set('srs.' + lang, data);
       award(g ? 2 : 1);
@@ -341,6 +436,16 @@ function bind() {
     if (a === 'pick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'ch') { L.pickedK = +el.dataset.k; feedback(st.opts[L.pickedK] === st.s); if (st.type === 'choose') say(st.s.t); return renderLesson(); }
     if (a === 'bld') { const p = st.pool.find(x => x.k === +el.dataset.k); if (!L.built.includes(p)) L.built.push(p); return renderLesson(); }
+    if (a === 'hint') {
+      st.hint = (st.hint || 0) + 1; L.hints++;
+      if (st.hint >= 2) { // položit další správné slovo
+        const norm = t => t.toLowerCase().replace(/[.,!?。、？！]/g, '');
+        const ok = []; for (let i = 0; i < L.built.length && norm(L.built[i].t) === norm(st.s.tokens[i]); i++) ok.push(L.built[i]);
+        const want = st.s.tokens[ok.length], p = want && st.pool.find(x => norm(x.t) === norm(want) && !ok.includes(x));
+        if (p) L.built = [...ok, p];
+      }
+      return renderLesson();
+    }
     if (a === 'unb') { L.built = L.built.filter(b => b.k !== +el.dataset.k); return renderLesson(); }
     if (a === 'check') {
       const norm = t => t.toLowerCase().replace(/[.,!?。、？！]/g, '');

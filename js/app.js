@@ -10,7 +10,7 @@ import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openG
 import { renderSounds, soundsAct } from './sounds.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 28';
+export const VERSION = '4. 12. – 29';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -104,6 +104,7 @@ const xp = n => addXp(S.lang, n);
 function lessonCtx() {
   return {
     view, lang: S.lang, settings: S.settings, wordFace, tipBox, confetti, markActive, sayWord, say, voc: callName(profiles.current()), noteAnswer,
+    coach: (a => ({ icon: a.icon, g: a.g, name: a.name + ' · instruktor' }))(assistant(S.settings, S.lang)),
     onExit: () => { go('home'); checkBadges(); },
   };
 }

@@ -1,4 +1,5 @@
 import { COURSE, GRAMMAR } from './course.js';
+import { ADDWORDS } from './addwords.js';
 
 // Slovní zásoba, písmo a scénáře.
 // Angličtina:  "cz|en|obrázek|pomůcka"
@@ -316,6 +317,8 @@ function build(src, lang) {
 // lekce kurzu navazují za základní okruhy
 for (const u of COURSE.en) EN[u.unit] = u.words;
 for (const u of COURSE.ja) JA[u.unit] = u.words;
+// doplněná slovíčka na konec lekcí (nová id za stávajícími)
+for (const [l, src] of [['en', EN], ['ja', JA]]) for (const [u, ls] of Object.entries(ADDWORDS[l])) if (src[u]) src[u] = [...src[u], ...ls]; else console.warn('ADDWORDS: neznámá lekce', l, u);
 export { GRAMMAR };
 
 export const LANGS = {
