@@ -7,7 +7,7 @@ import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair,
 import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus } from './lesson.js';
 
-export const VERSION = '4. 12. – 21';
+export const VERSION = '4. 12. – 22';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -580,7 +580,7 @@ function wodHtml() {
   const w = ws[(d * 2654435761 >>> 0) % ws.length];
   const main = w.t;
   return `<button class="wod" data-a="saykana" data-c="${esc(S.lang === 'ja' ? w.kana : w.t)}">
-    <span class="wod-pic">${esc(w.pic || '💬')}</span>
+    <span class="wod-pic${w.pic ? "" : " letter"}">${esc(w.pic || [...w.t][0].toUpperCase())}</span>
     <span class="wod-main"><small>Slovo dne</small><b ${S.lang === 'ja' ? 'class="jp"' : ''}>${esc(main)}</b><em>${S.lang === 'ja' && w.kana !== w.t ? esc(w.kana + ' · ') : ''}${esc(w.cz)}</em></span>
     <span class="wod-say">🔊</span></button>`;
 }

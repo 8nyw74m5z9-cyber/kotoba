@@ -128,7 +128,7 @@ export const COURSE6 = {
       "spisovatel(ka)|writer||",
       "představení|performance||",
       "socha|statue|🗽|",
-      "slavný|famous|⭐|",
+      "slavný|famous||",
       "jaký druh|what kind of||What kind of music? = jakou hudbu?",
     ], sents: [
       "Byli jsme na koncertě mé oblíbené kapely.|We went to a concert by my favourite band.", "Ta výstava byla úžasná.|The exhibition was amazing.",
@@ -334,7 +334,7 @@ export const COURSE6 = {
       "román|小説|しょうせつ|shōsetsu|📕|",
       "spisovatel(ka)|作家|さっか|sakka||",
       "haiku (báseň)|俳句|はいく|haiku||Básnička o 5 – 7 – 5 slabikách",
-      "slavný|有名|ゆうめい|yūmei|⭐|な-přídavné jméno: ゆうめい な ひと",
+      "slavný|有名|ゆうめい|yūmei||な-přídavné jméno: ゆうめい な ひと",
       "komiks manga|漫画|まんが|manga||",
       "anime|アニメ|アニメ|anime||",
       "kabuki (divadlo)|歌舞伎|かぶき|kabuki||Tradiční divadlo, všechny role hrají muži",

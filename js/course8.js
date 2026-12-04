@@ -324,7 +324,7 @@ export const COURSE8 = {
       "pokračování|続編|ぞくへん|zokuhen||",
       "streamování|配信|はいしん|haishin||",
       "plakát|ポスター|ポスター|posutā||",
-      "kino|映画館|えいがかん|eigakan|🎬|",
+      "kino|映画館|えいがかん|eigakan|🎦|",
       "seriál|ドラマ|ドラマ|dorama|📺|",
       "díl (seriálu)|～話|～わ|-wa||だい いち わ = 1. díl",
       "režisér|監督|かんとく|kantoku||I trenér",
