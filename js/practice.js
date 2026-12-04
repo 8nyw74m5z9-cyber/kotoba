@@ -2,6 +2,7 @@
 // částic, nepravidelných sloves a malých slov). Obojí bere hlavně to, co už uživatel umí.
 import { SENTENCES } from './data.js';
 import { TENSES, TENSES_JA } from './tenses.js';
+import { explainHTML } from './grammarinfo.js';
 import { knownTokens, coverage, PART, glossHtml, tnorm } from './lesson.js';
 
 let C = null;
@@ -236,10 +237,12 @@ function renderTense(seg, q) {
     <div class="slots ${q.ans ? (ok ? 'ok' : 'no') : ''}">${q.built.map(b => `<button class="tok on" data-p="gunb" data-k="${b.k}">${esc(b.t)}</button>`).join('') || '<span class="muted small">Klepej na slova dole…</span>'}</div>
     ${q.ans ? `${ok ? '' : `<div class="solution"><div class="sent">${esc(q.en)}</div></div>`}${q.ro ? `<div class="ro center-text">${esc(q.ro)}</div>` : ''}
       <div class="coach"><span class="asst-av coach-av">${C.coach().icon}</span><div class="coach-say"><small>${esc(C.coach().name)}</small><p>${ok ? 'Přesně tak!' : 'Skoro. Správně je: <b>' + esc(q.en) + '</b>'}</p>${rule}</div></div>
+      <details class="row-d ex-d" ${q.why ? 'open' : ''}><summary><b>📖 Proč to tak je a kdy se to používá</b><span class="chev">›</span></summary>${explainHTML(C.S.lang, q.t.id)}</details>
       <button class="btn primary wide" data-p="gnext">Další</button>`
     : `<div class="pool">${q.pool.map(p => `<button class="tok ${used.has(p.k) ? 'used' : ''}" data-p="gtok" data-k="${p.k}">${esc(p.t)}</button>`).join('')}</div>
+      ${q.why ? `<div class="card ex-card">${explainHTML(C.S.lang, q.t.id)}</div>` : ''}
       ${q.hint ? `<div class="coach"><span class="asst-av coach-av">${C.coach().icon}</span><div class="coach-say"><small>${esc(C.coach().name)}</small>${rule}</div></div>` : ''}
-      <div class="two"><button class="btn soft" data-p="ghint">💡 Jak se tvoří</button><button class="btn primary" data-p="gcheck" ${q.built.length ? '' : 'disabled'}>Zkontrolovat</button></div>`}`;
+      <div class="two"><button class="btn soft" data-p="ghint">💡 Jak se tvoří</button><button class="btn soft" data-p="gwhy">📖 Proč a kdy</button><button class="btn primary" data-p="gcheck" ${q.built.length ? '' : 'disabled'}>Zkontrolovat</button></div>`}`;
   return { title: 'Gramatika', body };
 }
 function gramAct(a, el) {
@@ -248,6 +251,7 @@ function gramAct(a, el) {
   if (a === 'gtok') { if (q.ans) return; const p = q.pool.find(x => x.k === +el.dataset.k); if (p && !q.built.includes(p)) q.built.push(p); return rerender(); }
   if (a === 'gunb') { if (q.ans) return; q.built = q.built.filter(x => x.k !== +el.dataset.k); return rerender(); }
   if (a === 'ghint') { q.hint = !q.hint; return rerender(); }
+  if (a === 'gwhy') { q.why = !q.why; return rerender(); }
   if (a === 'gcheck') {
     const ok = q.built.map(b => b.t).join(' ') === q.en;
     q.ans = ok ? 'ok' : 'no'; G.score[1]++; if (ok) G.score[0]++; C.xp(ok ? (q.hint ? 2 : 3) : 0); C.markActive(); C.say(q.en);

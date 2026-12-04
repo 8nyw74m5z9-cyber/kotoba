@@ -10,9 +10,11 @@ import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openG
 import { renderSounds, soundsAct } from './sounds.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
+import { explainHTML, basicsList } from './grammarinfo.js';
+import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 43';
+export const VERSION = '4. 12. – 44';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -260,7 +262,11 @@ function renderGrammarPage() {
   const g = renderGram();
   view.innerHTML = `<section class="page">
     <p class="eyebrow">Učivo</p><h1>Gramatika</h1>${subSeg()}
+    <h3 class="section">Jak se skládá věta</h3>
+    <div class="list gram">${basicsList(S.lang).map(([h, t]) => `<details class="row-d"><summary><b>${esc(h)}</b><span class="chev">›</span></summary><p>${esc(t)}</p></details>`).join('')}</div>
     <h3 class="section">Trenažér</h3>${g.body}
+    <h3 class="section">${S.lang === 'ja' ? 'Slovesné tvary' : 'Časy'} – proč a kdy</h3>
+    <div class="list gram">${(S.lang === 'ja' ? TENSES_JA : TENSES).map(t => `<details class="row-d"><summary><b>${esc(t.name)}</b> <small class="muted">${esc(t.en)}</small><span class="chev">›</span></summary>${explainHTML(S.lang, t.id)}</details>`).join('')}</div>
     <h3 class="section">Gramatika k lekcím</h3>
     <div class="list gram">${CATS[S.lang].filter(c => GRAMMAR[S.lang][c]).map(c => `<details class="row-d"><summary><b>${CATS[S.lang].indexOf(c) + 1}. ${esc(c)}</b><span class="chev">›</span></summary><p>${esc(GRAMMAR[S.lang][c])}</p></details>`).join('')}</div>
   </section>`;
