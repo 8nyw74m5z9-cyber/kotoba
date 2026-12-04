@@ -54,6 +54,24 @@ export function startLesson(ctx) {
     prepare();
     return L;
   }
+  // ⚡ 5 minut: rychlá opakovací dávka – 5 slovíček k opakování, 3 věty (poslech, výběr, skládání/psaní), žádná nová látka
+  if (ctx.quick) {
+    const learnedQ = words.filter(w => data[w.id]);
+    const dueW = shuffle(learnedQ.filter(w => isDue(data[w.id])));
+    [...dueW, ...shuffle(learnedQ.filter(w => !dueW.includes(w)))].slice(0, 5).forEach(w => steps.push({ type: 'review', w }));
+    const knownQ = knownTokens(lang, learnedQ), ssQ = store.get('sentSrs.' + lang, {});
+    const okQ = SENTENCES[lang].filter(s => coverage(s, knownQ, lang) === 1);
+    const sq = [...shuffle(okQ.filter(s => ssQ[s.t] && isDue(ssQ[s.t]))), ...shuffle(okQ)].filter((s, i, a) => a.indexOf(s) === i).slice(0, 3);
+    ['hear', 'choose', P.sentMode === 'write' ? 'write' : 'build'].slice(0, sq.length).forEach((type, k) => steps.push({ type, s: sq[k], rev: !!ssQ[sq[k].t] }));
+    if (steps.length >= 3) {
+      L_known = knownQ;
+      steps.unshift({ type: 'coach' });
+      L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
+      prepare();
+      return L;
+    }
+    steps.length = 0; // ještě není co opakovat → normální lekce
+  }
   // tematická lekce (situace z Můj program nebo lekce z cesty kurzu) = jen slova z toho tématu – žádná máma a táta v hotelu
   const focus = store.get('focus.' + lang, []);
   const theme = ctx.cat ? [ctx.cat] : focus;

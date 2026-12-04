@@ -13,7 +13,7 @@ import { recBar, recAct, clearRec } from './recorder.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice, focusTense } from './practice.js';
 import { weakList, weakWords, weakSentences } from './weak.js';
-import { renderWeek } from './week.js';
+import { renderWeek, weekCardHtml, setWeekGoal } from './week.js';
 import { renderPlacement } from './placement.js';
 import { explainHTML, basicsList } from './grammarinfo.js';
 import { verbBox } from './verbs.js';
@@ -21,7 +21,7 @@ import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 49';
+export const VERSION = '4. 12. – 50';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -176,7 +176,8 @@ function renderHome() {
       </div>
     </div>
     <button class="prog-card" data-a="go" data-t="program"><span class="pc-lv">${prog(S.lang).level}</span><span><b>Můj program</b><small>${focus().length ? 'Situace: ' + esc(focus().slice(0, 3).join(', ')) + (focus().length > 3 ? '…' : '') : 'Úroveň, co cvičit, situace (hotel, město…)'}</small></span><span class="chev">›</span></button>
-    <button class="prog-card week-card" data-a="go" data-t="week"><span class="pc-lv">📈</span><span><b>Můj týden</b><small>Body, nová slova, úspěšnost a na co se zaměřit</small></span><span class="chev">›</span></button>
+    <button class="prog-card quick-card" data-a="quick"><span class="pc-lv">⚡</span><span><b>5 minut opakování</b><small>Jen to, co už umíš: 5 slovíček a 3 věty – do tramvaje i do fronty</small></span><span class="chev">›</span></button>
+    ${weekCardHtml(S.lang)}
     <div class="course-strip-head"><b>Lekce kurzu</b><button class="link" data-a="allunits">Všechny lekce ›</button></div>
     <div class="course-strip">${cats.slice(Math.max(0, curI - 1), curI + 6).map(c => { const i = cats.indexOf(c), p = Math.round(unitPct(c) * 100), ws = words.filter(w => w.cat === c);
       return `<button class="cs ${i === curI ? 'cur' : p >= 100 ? 'full' : ''}" data-a="lesson" data-cat="${esc(c)}"><span class="cs-ic">${esc(ws.find(w => w.pic)?.pic || '★')}</span><b>${i + 1}. ${esc(c)}</b><span class="bar"><i style="width:${p}%"></i></span><small>${i === curI ? 'Tady jsi · ' : ''}${p} %</small></button>`; }).join('')}</div>
@@ -994,6 +995,8 @@ const ACTIONS = {
   go: el => go(el.dataset.t),
   start: el => startSession(el.dataset.cat),
   lesson: el => { startLesson({ ...lessonCtx(), cat: el?.dataset?.cat || '' }); go('lesson'); },
+  quick: () => { if (Object.keys(store.get('srs.' + S.lang, {})).length < 3) toast('Na opakování je zatím málo slov – začnu normální lekci'); startLesson({ ...lessonCtx(), quick: true }); go('lesson'); },
+  wgoal: el => { setWeekGoal(S.lang, +el.dataset.v); render(); },
   prlevel: el => { programAct('prlevel', el, S.lang); renderProgram(view, S.lang); toast('Úroveň ' + el.dataset.v + ' – lekce se přizpůsobí'); },
   prtrain: el => { if (!programAct('prtrain', el, S.lang)) return toast('Aspoň jedna věc musí zůstat zapnutá'); renderProgram(view, S.lang); },
   prsit: el => { programAct('prsit', el, S.lang); renderProgram(view, S.lang); },
@@ -1144,4 +1147,4 @@ initGarden({ store, toast, confetti, view, today, streak, lessonDoneToday });
 onXp(addDrops);
 initPractice({ S, L, srs, say, speakCz: t => speak(t, 'cs-CZ', S.settings.rate), xp, markActive, toast, renderListen, renderCards,
   coach: () => { const a = assistant(S.settings, S.lang); return { icon: a.icon, name: a.name + ' · instruktor' }; } });
-initExtra({ S, L, LANGS, store, srs, say, sayWord, speak: (t, g) => speak(t, tts(), S.settings.rate, g), wordFace, tipBox, xp, markActive, toast, confetti, ICON_SPEAK, renderListen, avHtml, langStats, streak, pushNow });
+initExtra({ S, L, LANGS, store, srs, say, sayWord, speak: (t, g) => speak(t, tts(), S.settings.rate, g), speakR: (t, g, r) => speak(t, tts(), r, g), wordFace, tipBox, xp, markActive, toast, confetti, ICON_SPEAK, renderListen, avHtml, langStats, streak, pushNow });

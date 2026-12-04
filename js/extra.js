@@ -4,6 +4,7 @@ import { KANA } from './data.js';
 import { checkTyped, enAnswers } from './typing.js';
 import { logHist } from './profile.js';
 import { TEXTS } from './texts.js';
+import { DIALOGS } from './dialogs.js';
 import { fillParts } from './kanjiparts.js';
 import { glossOf, furigana } from './lesson.js';
 
@@ -125,6 +126,47 @@ function renderRead() {
   return { title: s.pic + ' ' + s.title, body: `<div class="card story">${sents}</div>${gloss}
     <button class="btn primary wide" data-x="rall">▶ Přečíst celý příběh</button>
     <button class="btn ghost wide" data-x="stback">← Zpět na příběhy</button>` };
+}
+
+// ================= Dialogy: poslech s porozuměním + tempo =================
+const RATES = [[0.75, '🐢 Pomalu'], [0.95, 'Normálně'], [1.2, '⚡ Rychle']];
+function dlgLine(l, ja) { const p = l.split('|'); return ja ? { who: p[0], t: p[1], ro: p[2], cz: p[3] } : { who: p[0], t: p[1], cz: p[2] }; }
+function renderDial() {
+  const lang = C.S.lang, ja = lang === 'ja', d = done('dial');
+  if (!X.dial) return { title: 'Dialogy', body: `<p class="muted center-text">Poslechni si rozhovor (dva hlasy) a odpověz na otázky. Text si můžeš ukázat až potom.</p>
+    <div class="list">${DIALOGS[lang].map(g => `<button class="row" data-x="dopen" data-id="${g.id}"><span class="dpic">${g.pic}</span><span class="dmain"><b>${esc(g.title)}</b><small>${g.lines.length} replik · ${g.qs.length} otázky</small></span>${d.includes(g.id) ? '<span class="badge">✓</span>' : '<span class="chev">›</span>'}</button>`).join('')}</div>` };
+  const st = X.dial, g = DIALOGS[lang].find(x => x.id === st.id), lines = g.lines.map(l => dlgLine(l, ja));
+  const qs = st.qs || (st.qs = g.qs.map(q => { const [ask, ...o] = q.split('|'), opts = shuffle(o.map((t, k) => ({ t, ok: !k }))); return { ask, opts }; }));
+  const allAns = qs.every((q, k) => st.ans[k] != null), right = qs.filter((q, k) => q.opts[st.ans[k]]?.ok).length;
+  return { title: g.pic + ' ' + g.title, body: `
+    <div class="seg small-seg">${RATES.map(([r, n]) => `<button class="${st.rate === r ? 'on' : ''}" data-x="drate" data-v="${r}">${n}</button>`).join('')}</div>
+    <div class="two"><button class="btn primary" data-x="dplayall">▶ Přehrát rozhovor</button><button class="btn soft" data-x="dramp">🚀 Postupně zrychlit</button></div>
+    <p class="muted small center-text" id="dStatus">${st.ramp ? '' : 'Tip: nejdřív normálně, pak „Postupně zrychlit“ – uslyšíš to 3× čím dál rychleji, jako mluví rodilí mluvčí.'}</p>
+    <div class="card dlg ${st.show ? '' : 'hidden-text'}">${lines.map((l, i) => `<div class="dl ${l.who === 'A' ? 'a' : 'b'}" id="dl${i}"><button class="icon-btn small" data-x="dline" data-i="${i}" aria-label="Přehrát repliku">${C.ICON_SPEAK}</button>
+      <span class="dl-t">${st.show ? `<b class="${ja ? 'jp' : ''}">${esc(l.t)}</b>${ja && C.S.settings.romaji ? `<small class="ro">${esc(l.ro)}</small>` : ''}${st.cz ? `<small class="tcz">${esc(l.cz)}</small>` : ''}` : `<i class="muted">replika ${i + 1} – ${l.who === 'A' ? 'první hlas' : 'druhý hlas'}</i>`}</span></div>`).join('')}</div>
+    <div class="chips"><button class="chip ${st.show ? 'on' : ''}" data-x="dshow">Ukázat text</button>${st.show ? `<button class="chip ${st.cz ? 'on' : ''}" data-x="dcz">Překlad</button>` : ''}</div>
+    <h3 class="section">Otázky</h3>
+    ${qs.map((q, k) => `<div class="dq"><p><b>${k + 1}.</b> ${esc(q.ask)}</p><div class="opts">${q.opts.map((o, j) => { const a = st.ans[k]; const c = a == null ? '' : o.ok ? 'right' : j === a ? 'wrong' : '';
+      return `<button class="opt ${c}" data-x="dans" data-k="${k}" data-j="${j}">${esc(o.t)}</button>`; }).join('')}</div></div>`).join('')}
+    ${allAns ? `<div class="result ${right === qs.length ? 'good' : 'bad'}"><b>${right} z ${qs.length} správně</b><small>${right === qs.length ? 'Výborně – rozumíš i bez textu.' : 'Pusť si rozhovor znovu s textem a najdi, kde to bylo.'}</small></div>` : ''}
+    <button class="btn ghost wide" data-x="dback">← Zpět na dialogy</button>` };
+}
+let dlgRun = 0;
+async function playDialog(rates) {
+  const lang = C.S.lang, ja = lang === 'ja', g = DIALOGS[lang].find(x => x.id === X.dial.id), lines = g.lines.map(l => dlgLine(l, ja)), run = ++dlgRun;
+  const gA = C.S.settings.voiceG === 'm' ? 'm' : 'f', gB = gA === 'f' ? 'm' : 'f';
+  for (const r of rates) {
+    const s = document.getElementById('dStatus'); if (s && rates.length > 1) s.textContent = `Tempo ${Math.round(r * 100)} %`;
+    for (let i = 0; i < lines.length; i++) {
+      if (run !== dlgRun || !document.getElementById('dl' + i)) return;
+      document.querySelectorAll('.dl.now').forEach(e => e.classList.remove('now')); document.getElementById('dl' + i)?.classList.add('now');
+      await C.speakR(lines[i].t, lines[i].who === 'A' ? gA : gB, r);
+      await new Promise(res => setTimeout(res, 250 / r));
+    }
+    await new Promise(res => setTimeout(res, 700));
+  }
+  document.querySelectorAll('.dl.now').forEach(e => e.classList.remove('now'));
+  const s = document.getElementById('dStatus'); if (s && rates.length > 1) s.textContent = 'Hotovo – zvládl/a jsi i rychlé tempo?';
 }
 
 // ================= Psaní =================
@@ -287,10 +329,10 @@ function makeIcs() {
 }
 
 // ================= Vykreslení a akce =================
-export const EXTRA_MODES = [['scene', 'Scénky'], ['read', 'Čtení'], ['write', 'Psaní'], ['mist', 'Chyby'], ['duel', 'Souboj']];
+export const EXTRA_MODES = [['dial', 'Dialogy'], ['scene', 'Scénky'], ['read', 'Čtení'], ['write', 'Psaní'], ['mist', 'Chyby'], ['duel', 'Souboj']];
 export function renderExtra(mode) {
-  if (X.lang !== C.S.lang) { X.scene = X.story = X.mist = X.write = X.duel = X.text = null; X.lang = C.S.lang; }
-  const r = mode === 'mist' ? renderMist() : mode === 'scene' ? renderScene() : mode === 'read' ? renderRead() : mode === 'write' ? renderWrite() : renderDuel();
+  if (X.lang !== C.S.lang) { X.scene = X.story = X.mist = X.write = X.duel = X.text = X.dial = null; X.lang = C.S.lang; }
+  const r = mode === 'dial' ? renderDial() : mode === 'mist' ? renderMist() : mode === 'scene' ? renderScene() : mode === 'read' ? renderRead() : mode === 'write' ? renderWrite() : renderDuel();
   if (mode === 'write' && C.S.lang === 'ja') { setTimeout(setupCanvas, 0); const ex = X.write?.ex; if (ex) setTimeout(() => fillParts(document, () => ({ t: X.write.ch, cz: ex.cz })), 0); }
   if (mode === 'write' && C.S.lang === 'en' && !X.write?.checked) setTimeout(() => { const i = document.getElementById('dictIn'); if (i) { i.oninput = () => { X.write.typed = i.value; }; i.onkeydown = e => { if (e.key === 'Enter') act('wcheck'); }; } }, 0);
   return r;
@@ -315,6 +357,17 @@ export function act(a, el) {
     case 'scback': if (X.scene) { X.scene.stop = true; speechSynthesis.cancel(); } X.scene = null; return rerender();
     case 'stopen': X.story = { id: el.dataset.id, sel: null }; markDone('story', el.dataset.id); C.markActive(); C.xp(3); checkBadges(); return rerender();
     case 'stback': X.story = null; return rerender();
+    case 'dopen': X.dial = { id: el.dataset.id, ans: {}, rate: 0.95, show: false, cz: false }; rerender(); return playDialog([0.95]);
+    case 'dback': dlgRun++; X.dial = null; return rerender();
+    case 'drate': X.dial.rate = +el.dataset.v; rerender(); return playDialog([X.dial.rate]);
+    case 'dplayall': return playDialog([X.dial.rate]);
+    case 'dramp': return playDialog([0.85, 1.05, 1.25]);
+    case 'dline': { dlgRun++; const g = DIALOGS[lang].find(x => x.id === X.dial.id), l = dlgLine(g.lines[+el.dataset.i], lang === 'ja'); const gA = C.S.settings.voiceG === 'm' ? 'm' : 'f'; return C.speakR(l.t, l.who === 'A' ? gA : (gA === 'f' ? 'm' : 'f'), X.dial.rate); }
+    case 'dshow': X.dial.show = !X.dial.show; return rerender();
+    case 'dcz': X.dial.cz = !X.dial.cz; return rerender();
+    case 'dans': { const st = X.dial, k = +el.dataset.k; if (st.ans[k] != null) return; st.ans[k] = +el.dataset.j; const ok = st.qs[k].opts[st.ans[k]].ok; logHist(lang, ok ? 'ok' : 'bad'); C.xp(ok ? 2 : 0); C.markActive();
+      if (st.qs.every((q, j) => st.ans[j] != null) && st.qs.every((q, j) => q.opts[st.ans[j]].ok)) { markDone('dial', st.id); C.confetti(); }
+      return rerender(); }
     case 'topen': X.text = { id: el.dataset.id, sel: null, kj: false, cz: false }; markDone('story', 't:' + el.dataset.id); C.markActive(); C.xp(3); return rerender();
     case 'tback': X.text = null; return rerender();
     case 'tkj': X.text.kj = !X.text.kj; return rerender();
