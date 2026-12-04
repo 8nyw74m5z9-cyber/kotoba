@@ -1127,3 +1127,8 @@ i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10p
 .pt-text { margin: 12px 0 4px; font-size: 16px; line-height: 1.55; }
 .pt-why { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: color-mix(in srgb, var(--accent) 12%, transparent); font-size: 14px; }
 .placement .slots { margin-top: 12px; }
+/* v54 – přísná zpětná vazba u vět */
+.sh-ok { color: #1f9d6b; }
+.sh-no { color: #d9534f; text-decoration: underline wavy; text-underline-offset: 4px; }
+.sh-words { line-height: 1.6; }
+.wdiff .wd { margin: 6px 0 2px; font-size: 18px; }
