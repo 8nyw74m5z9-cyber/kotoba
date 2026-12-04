@@ -11,7 +11,7 @@ import { renderSounds, soundsAct } from './sounds.js';
 import { initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 34';
+export const VERSION = '4. 12. – 35';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -146,22 +146,28 @@ function renderHome() {
   const days = activeDays();
   const voc = esc(callName(me)), n = streak();
   const tod = h < 5 || h >= 21 ? 'night' : h < 11 ? 'morning' : h < 17 ? 'day' : 'evening';
-  const learnedToday = Math.min(S.settings.newPerDay, newToday());
-  const ringP = done ? 100 : Math.round(learnedToday / Math.max(1, S.settings.newPerDay) * 100);
-  const ringTxt = done ? '✓' : ringP + '%';
-  const cheer = done ? `Denní výzva splněna${voc ? ', ' + voc : ''}! Můžeš se učit dál – každá další lekce přinese nová slova.`
+  // denní výzva = počet nových slov za den; je to cíl, ne strop – lekcí se dá udělat kolik chceš
+  const goal = Math.max(1, S.settings.newPerDay), learnedToday = newToday(), goalDone = learnedToday >= goal;
+  const ringP = Math.min(100, Math.round(learnedToday / goal * 100));
+  const ringTxt = goalDone ? '✓' : `${learnedToday}/${goal}`;
+  const cats = CATS[S.lang], unitPct = c => { const ws = words.filter(w => w.cat === c); return ws.filter(w => data[w.id]?.reps > 0).length / ws.length; };
+  const curI = Math.max(0, cats.findIndex(c => unitPct(c) < 1));
+  const cheer = goalDone ? `Denní výzva splněna${voc ? ', ' + voc : ''}! Můžeš se učit dál – každá další lekce přinese nová slova.`
     : days === 0 ? `Vítej${voc ? ', ' + voc : ''}! Začneme úplně v klidu – jen pár slovíček.`
     : n >= 2 ? `${voc ? voc + ', už' : 'Už'} ${n} ${n <= 4 ? 'dny' : 'dní'} v řadě – to je krása.` : `Pár minut denně stačí${voc ? ', ' + voc : ''}. Do toho!`;
   view.innerHTML = `<section class="page">
     <div class="hero hero-${S.settings.hero || 'sky'} tod-${tod}" data-glyph="${S.lang === 'ja' ? '言' : 'Aa'}">
       <div class="hero-top">${me ? `<span class="hero-av">${avHtml(me.avatar)}</span>` : ''}<span class="hero-lang">${L().name}</span>${n ? `<span class="flame" title="dní v řadě">🔥 ${n}</span>` : ''}</div>
-      <h1 class="greet">${greet}${me ? `,<br>${esc(me.name)}` : ''}</h1>
+      <h1 class="greet">${greet}${me ? `, ${esc(me.name)}` : ''}</h1>
       <p class="hero-cheer">${S.settings.why ? `<span class="why">„${esc(S.settings.why)}“</span>` : cheer}</p>
       <div class="hero-bottom">
-        <span class="ring" style="--p:${ringP}"><b>${ringTxt}</b></span>
-        <button class="hero-go ${done ? 'done' : ''}" data-a="lesson">${done ? 'Ještě jednu lekci' : 'Začít lekci'}<small>${S.settings.lessonLen === 'normal' ? '~10 min' : '~5 min'}${focus().length ? ' · ' + esc(focus().join(', ')) : ''}</small></button>
+        <span class="ring-wrap"><span class="ring" style="--p:${ringP}"><b>${ringTxt}</b></span><small>Denní výzva</small></span>
+        <button class="hero-go ${done ? 'done' : ''}" data-a="lesson">${done ? 'Další lekce' : 'Začít lekci'}<small>${focus().length ? esc(focus().join(', ')) : `${curI + 1}. ${esc(cats[curI] || '')}`} · ${S.settings.lessonLen === 'normal' ? '~10 min' : '~5 min'}</small></button>
       </div>
     </div>
+    <div class="course-strip-head"><b>Lekce kurzu</b><button class="link" data-a="allunits">Všechny lekce ›</button></div>
+    <div class="course-strip">${cats.slice(Math.max(0, curI - 1), curI + 6).map(c => { const i = cats.indexOf(c), p = Math.round(unitPct(c) * 100), ws = words.filter(w => w.cat === c);
+      return `<button class="cs ${i === curI ? 'cur' : p >= 100 ? 'full' : ''}" data-a="lesson" data-cat="${esc(c)}"><span class="cs-ic">${esc(ws.find(w => w.pic)?.pic || '★')}</span><b>${i + 1}. ${esc(c)}</b><span class="bar"><i style="width:${p}%"></i></span><small>${i === curI ? 'Tady jsi · ' : ''}${p} %</small></button>`; }).join('')}</div>
     ${gardenCard()}
     ${wodHtml()}
     ${goalHtml()}
@@ -179,7 +185,7 @@ function renderHome() {
     </div>
     <div class="stats">
       <div class="stat"><b>${due}</b><span>k opakování${dueSentences(S.lang) ? ` + ${dueSentences(S.lang)} vět` : ''}</span></div>
-      <div class="stat"><b>${newLeft}</b><span>nových dnes</span></div>
+      <div class="stat"><b>${learnedToday}</b><span>nových dnes</span></div>
       <div class="stat"><b>${streak()}</b><span>${streak() === 1 ? 'den v řadě' : 'dní v řadě'}</span></div>
     </div>
     <div class="quick">
@@ -187,11 +193,11 @@ function renderHome() {
       <button class="btn soft" data-a="game" data-v="memo">Pexeso</button>
       ${S.lang === 'ja' ? `<button class="btn soft" data-a="go" data-t="kana">Písmo</button>` : `<button class="btn soft" data-a="game" data-v="pic">Obrázky</button>`}
     </div>
-    <h3 class="section">Lekce kurzu <small>${learned} / ${words.length} slov</small></h3>
+    <h3 class="section" id="all-units">Všechny lekce kurzu <small>${learned} / ${words.length} slov</small></h3>
     <div class="path">${(() => { let cur = -1; return CATS[S.lang].map((c, i) => {
       const ws = words.filter(w => w.cat === c), k = ws.filter(w => data[w.id]?.reps > 0).length, pct = Math.round(k / ws.length * 100);
       const state = pct >= 100 ? 'full' : (cur < 0 && (cur = i, true)) ? 'cur' : k ? 'part' : 'todo';
-      return `<button class="node ${state}" style="--x:${Math.round(Math.sin(i * 0.9) * 34)}%;--p:${pct}" data-a="start" data-cat="${esc(c)}">
+      return `<button class="node ${state}" style="--x:${Math.round(Math.sin(i * 0.9) * 34)}%;--p:${pct}" data-a="lesson" data-cat="${esc(c)}">
         <span class="nb"><span class="ni">${esc(ws.find(w => w.pic)?.pic || '★')}</span></span>${state === 'cur' ? '<span class="here">Tady jsi</span>' : ''}
         <span class="nl"><b>${i + 1}. ${esc(c)}</b><small>${k} / ${ws.length}</small></span></button>`;
     }).join(''); })()}</div>
@@ -891,7 +897,8 @@ const ACTIONS = {
   buy: el => gardenBuy(el.dataset.id),
   go: el => go(el.dataset.t),
   start: el => startSession(el.dataset.cat),
-  lesson: () => { startLesson(lessonCtx()); go('lesson'); },
+  lesson: el => { startLesson({ ...lessonCtx(), cat: el?.dataset?.cat || '' }); go('lesson'); },
+  allunits: () => document.getElementById('all-units')?.scrollIntoView({ behavior: 'smooth' }),
   game: el => { S.lis.mode = el.dataset.v; S.lis.q = null; go('listen'); },
   flip: () => { if (!S.sess.flipped) { S.sess.flipped = true; render(); if (S.sess.dir === 'bw' && S.settings.autoSpeak) sayWord(L().words.find(w => w.id === S.sess.queue[0])); } },
   grade: el => grade(+el.dataset.g),

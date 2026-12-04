@@ -925,3 +925,29 @@ body.focus .lesson-kind { margin-bottom: 4px; }
 body.focus .lesson-head { margin: 6px 0 8px; }
 body.focus .opts .opt { padding-top: 11px; padding-bottom: 11px; }
 body.focus .btn.primary.wide { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 22px -6px rgba(0,0,0,.35); }
+/* v35 – Přehled: kompaktní dlaždice, čitelné tlačítko i v tmavém režimu, denní výzva, pás lekcí kurzu */
+.hero { padding: 14px 16px 16px; }
+.hero h1.greet, .hero-paper h1.greet { font-size: 22px; margin: 10px 0 2px; }
+.hero-cheer { margin-bottom: 12px; font-size: 14px; }
+.hero::after { font-size: 120px; bottom: -28px; }
+html body .hero.hero-paper .hero-go { background: var(--accent); color: #fff; }
+html body .hero.hero-paper .hero-go small { color: rgba(255,255,255,.88); }
+html body:not(.dark) .hero:not(.hero-paper) .hero-go { color: var(--accent-ink); }
+html body.dark .hero:not(.hero-paper) .hero-go { background: #fff; color: #222; }
+.ring-wrap { display: flex; flex-direction: column; align-items: center; gap: 3px; }
+.ring-wrap small { font-size: 10px; font-weight: 700; opacity: .8; white-space: nowrap; }
+.ring b { font-size: 12px; }
+.course-strip-head { display: flex; align-items: baseline; justify-content: space-between; margin: 4px 4px 6px; font-size: 16px; }
+.course-strip-head .link { color: var(--accent); font-weight: 700; font-size: 14px; background: none; }
+.course-strip { display: flex; gap: 10px; overflow-x: auto; scroll-snap-type: x mandatory; padding: 2px 2px 12px; margin: 0 -2px 4px; -webkit-overflow-scrolling: touch; }
+.course-strip::-webkit-scrollbar { display: none; }
+.cs { flex: 0 0 128px; scroll-snap-align: start; display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-align: left; color: var(--ink); }
+.cs b { font-size: 13px; line-height: 1.2; min-height: 2.4em; }
+.cs small { font-size: 11px; color: var(--muted); }
+.cs .cs-ic { font-size: 28px; line-height: 1; }
+.cs .cs-ic img.fe { width: 30px; height: 30px; }
+.cs .bar { width: 100%; height: 6px; border-radius: 3px; background: var(--surface-2); overflow: hidden; }
+.cs .bar i { display: block; height: 100%; background: var(--accent); }
+.cs.cur { border: 2px solid var(--accent); box-shadow: 0 6px 18px -8px var(--accent); }
+.cs.full { opacity: .75; }
+body.dark .cs { background: rgba(255,255,255,.06); }

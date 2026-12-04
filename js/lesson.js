@@ -39,12 +39,14 @@ export function startLesson(ctx) {
   shuffle(store.get('phrases.' + lang, []).filter(p => p && p.t && (!psrs[p.t] || isDue(psrs[p.t])))).slice(0, 2).forEach(p => steps.push({ type: 'phr', p }));
 
   const perLesson = PACE[settings.pace]?.lesson ?? 3;
-  // denní cíl je výzva, ne strop: po splnění se dá učit dál – každá další lekce přinese nová slova
-  const newLeft = lessonDoneToday() ? perLesson : Math.max(0, settings.newPerDay + bonusToday(lang) - newToday(lang));
+  // denní cíl je výzva, ne strop (Robert: klidně všechny lekce za den) – každá lekce přinese nová slova
+  const newLeft = perLesson;
   // vybraná témata (Slovíčka → Co se chci učit); když jsou hotová, jde se dál podle kurzu
   const focus = store.get('focus.' + lang, []);
-  let freshPool = words.filter(w => !data[w.id] && focus.includes(w.cat));
-  if (!freshPool.length) freshPool = words.filter(w => !data[w.id]);
+  // lekce spuštěná z cesty kurzu = slova právě té lekce; hotová lekce se zopakuje
+  if (ctx.cat && !words.some(w => w.cat === ctx.cat && !data[w.id])) shuffle(words.filter(w => w.cat === ctx.cat && !steps.some(s => s.w === w))).slice(0, short ? 6 : 10).forEach(w => steps.push({ type: 'review', w }));
+  let freshPool = ctx.cat ? words.filter(w => !data[w.id] && w.cat === ctx.cat) : words.filter(w => !data[w.id] && focus.includes(w.cat));
+  if (!freshPool.length && !ctx.cat) freshPool = words.filter(w => !data[w.id]);
   const fresh = freshPool.slice(0, Math.min(perLesson, newLeft));
   // rozjeté lekce kurzu = okruhy, ze kterých už něco umím (nebo se právě začínají)
   const started = new Set(words.filter(w => data[w.id]).map(w => w.cat));
@@ -62,7 +64,7 @@ export function startLesson(ctx) {
   const known = knownTokens(lang, [...learned, ...fresh]);
   const nBuild = short ? 1 : 2;
   const okS = SENTENCES[lang].filter(s => coverage(s, known, lang) === 1);
-  const freshCats = new Set(fresh.map(w => w.cat));
+  const freshCats = new Set([...fresh.map(w => w.cat), ...(ctx.cat ? [ctx.cat] : [])]);
   // věty k opakování (opakování s rozestupy jako u slovíček) – přijdou hned po nových větách
   const ss = store.get('sentSrs.' + lang, {});
   const dueS = shuffle(okS.filter(s => isDue(ss[s.t]))).slice(0, short ? 2 : 3);
