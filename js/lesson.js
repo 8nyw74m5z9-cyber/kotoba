@@ -80,11 +80,11 @@ const FREE = {
     'ます ません ました ましょう います いません いました いる ある あります ありません ありました ない する します しません しました しましょう して した したい しない ' +
     'この その あの どの これ それ あれ どれ ここ そこ あそこ こと もの ' +
     'では には とは でも も じゃ る ねえ よると によると ' +
-    'プラハ アンナ とうきょう ふじさん チェコ ブルノ きょうと おおさか なら ノヴァーコヴァー インスタ エス エム エル').split(' '),
+    'プラハ アンナ とうきょう ふじさん チェコ ブルノ なごや きょうと おおさか なら ノヴァーコヴァー インスタ エス エム エル').split(' '),
   en: ("a an the is are am was were be been being i you he she it we they me him us them my your his her our their its to of and or but " +
     "in on at for with from by about this that these those there here not no do does did have has had will would shall should can could " +
     "let's some any more much many all very so too than what who how where when why which doing going " +
-    "prague brno anna japan sparta novák instagram").split(' '),
+    "prague brno anna japan sparta novák instagram olomouc").split(' '),
 };
 let L_known = null;
 const FREE_SET = { ja: new Set(FREE.ja), en: new Set(FREE.en) };
@@ -118,11 +118,11 @@ function knownTokens(lang, ws) {
 const IRREG = { has: 'have', had: 'have', got: 'get', went: 'go', gone: 'go', came: 'come', saw: 'see', seen: 'see', ate: 'eat', drank: 'drink', bought: 'buy',
   told: 'tell', took: 'take', taken: 'take', gave: 'give', found: 'find', made: 'make', said: 'say', thought: 'think', left: 'leave', met: 'meet', won: 'win',
   lost: 'lose', felt: 'feel', paid: 'pay', sent: 'send', wrote: 'write', written: 'write', spoke: 'speak', broke: 'break', forgot: 'forget', knew: 'know',
-  slept: 'sleep', bit: 'bite', eaten: 'eat', forgotten: 'forget', fallen: 'fall', fell: 'fall', lay: 'lie', better: 'good', best: 'good', worse: 'bad', worst: 'bad', children: 'child', people: 'person', men: 'man', women: 'woman' };
+  slept: 'sleep', bit: 'bite', eaten: 'eat', caught: 'catch', forgotten: 'forget', fallen: 'fall', fell: 'fall', lay: 'lie', better: 'good', best: 'good', worse: 'bad', worst: 'bad', children: 'child', people: 'person', men: 'man', women: 'woman' };
 function enKnown(t, known) {
   if (known.has(t)) return true;
   if (t.includes("'")) { // I've, isn't, can't, Let's…
-    const neg = { "can't": 'can', "won't": 'will', "don't": 'do', "doesn't": 'does', "didn't": 'did', "isn't": 'is', "aren't": 'are', "wasn't": 'was', "haven't": 'have' };
+    const neg = { "can't": 'can', "won't": 'will', "don't": 'do', "doesn't": 'does', "didn't": 'did', "isn't": 'is', "aren't": 'are', "wasn't": 'was', "haven't": 'have', "hasn't": 'has', "weren't": 'were', "shouldn't": 'should', "couldn't": 'could', "wouldn't": 'would' };
     return neg[t] ? true : enKnown(t.split("'")[0], known);
   }
   if (IRREG[t] && known.has(IRREG[t])) return true;
