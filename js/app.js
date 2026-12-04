@@ -6,7 +6,7 @@ import { store, profiles } from './store.js';
 import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair, online, pushNow } from './sync.js';
 import { logHist } from './profile.js';
 import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, onXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
-import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus, dueSentences } from './lesson.js';
+import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, LESSON_LEN, bonusToday, addBonus, dueSentences } from './lesson.js';
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
 import { renderSounds, soundsAct } from './sounds.js';
 import { recBar, recAct, clearRec } from './recorder.js';
@@ -21,9 +21,9 @@ import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 52';
+export const VERSION = '4. 12. – 53';
 
-const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
+const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'normal', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
   lang: store.get('lang', 'en'),
   tab: 'home',
@@ -123,7 +123,10 @@ function lessonCtx() {
 }
 
 // klidnější úvodní dlaždice (Robert: modrá ruší) – jednou převést starý výchozí „sky“ na „paper“
-function migrateSettings() { if (!S.settings.heroV) { S.settings.heroV = 2; if (S.settings.hero === 'sky') S.settings.hero = 'paper'; store.set('settings', S.settings); } }
+function migrateSettings() {
+  // 4. 12.: lekce byly moc krátké – krátkou jednou přepnout na delší (pak už platí volba v Nastavení)
+  if (!S.settings.lenV2) { S.settings.lenV2 = 1; if (S.settings.lessonLen === 'short') S.settings.lessonLen = 'normal'; store.set('settings', S.settings); }
+  if (!S.settings.heroV) { S.settings.heroV = 2; if (S.settings.hero === 'sky') S.settings.hero = 'paper'; store.set('settings', S.settings); } }
 // po přepnutí profilu načíst jeho nastavení a jazyk
 function loadProfile() {
   S.lang = store.get('lang', 'en');
@@ -172,7 +175,7 @@ function renderHome() {
       <p class="hero-cheer">${S.settings.why ? `<span class="why">„${esc(S.settings.why)}“</span>` : cheer}</p>
       <div class="hero-bottom">
         <span class="ring-wrap"><span class="ring" style="--p:${ringP}"><b>${ringTxt}</b></span><small>Denní výzva</small></span>
-        <button class="hero-go ${done ? 'done' : ''}" data-a="lesson">${done ? 'Další lekce' : 'Začít lekci'}<small>${focus().length ? esc(focus().join(', ')) : `${curI + 1}. ${esc(cats[curI] || '')}`} · ${S.settings.lessonLen === 'normal' ? '~10 min' : '~5 min'}</small></button>
+        <button class="hero-go ${done ? 'done' : ''}" data-a="lesson">${done ? 'Další lekce' : 'Začít lekci'}<small>${focus().length ? esc(focus().join(', ')) : `${curI + 1}. ${esc(cats[curI] || '')}`} · ${S.settings.lessonLen === 'long' ? '~20 min' : S.settings.lessonLen === 'short' ? '~5 min' : '~10 min'}</small></button>
       </div>
     </div>
     <button class="prog-card" data-a="go" data-t="program"><span class="pc-lv">${prog(S.lang).level}</span><span><b>Můj program</b><small>${focus().length ? 'Situace: ' + esc(focus().slice(0, 3).join(', ')) + (focus().length > 3 ? '…' : '') : 'Úroveň, co cvičit, situace (hotel, město…)'}</small></span><span class="chev">›</span></button>
@@ -649,7 +652,7 @@ function renderSettings() {
     </div>
     <h3 class="section">Učení</h3>
     <div class="form">
-      <label>Délka denní lekce<select data-s="lessonLen">${opt('lessonLen', [['short', 'Krátká (~5 min)'], ['normal', 'Delší (~10 min)']])}</select></label>
+      <label>Délka denní lekce<select data-s="lessonLen">${opt('lessonLen', Object.entries(LESSON_LEN).map(([k, v]) => [k, v.name]))}</select></label>
       <label>Tempo učení<select data-s="pace">${opt('pace', [['slow', 'V klidu – 3 nová slova v lekci'], ['normal', 'Normálně – 5 nových slov'], ['fast', 'Rychle – 8 nových slov']])}</select></label>
       <label>Nových slov denně<input type="number" min="0" max="50" data-s="newPerDay" value="${st.newPerDay}"></label>
       <label>Směr kartiček<select data-s="dir">${opt('dir', [['mix', 'Střídat'], ['fw', 'Cizí jazyk → čeština'], ['bw', 'Čeština → cizí jazyk']])}</select></label>

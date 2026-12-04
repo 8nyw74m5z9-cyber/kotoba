@@ -26,6 +26,8 @@ export function lessonDoneToday() {
 }
 
 // Tempo: kolik nových slov přinese jedna lekce a kolik za den
+// délka lekce: minimální počet úloh
+export const LESSON_LEN = { short: { min: 12, name: 'Krátká (~5 min)' }, normal: { min: 22, name: 'Delší (~10 min)' }, long: { min: 34, name: 'Dlouhá (~20 min)' } };
 export const PACE = { slow: { lesson: 3, day: 10 }, normal: { lesson: 5, day: 20 }, fast: { lesson: 8, day: 40 } };
 // „Chci dnes ještě víc slov“ – navýšení jen pro dnešek
 export function bonusToday(lang) { const b = store.get('bonus.' + lang, {}); return b.day === today() ? b.n || 0 : 0; }
@@ -34,7 +36,7 @@ export function addBonus(lang, n) { store.set('bonus.' + lang, { day: today(), n
 export function startLesson(ctx) {
   const { lang, settings } = ctx;
   const words = LANGS[lang].words, data = store.get('srs.' + lang, {});
-  const short = settings.lessonLen !== 'normal';
+  const short = settings.lessonLen === 'short';
   const steps = [];
 
   // Můj program: úroveň (odkud kurz začíná) a co chci cvičit
@@ -88,7 +90,7 @@ export function startLesson(ctx) {
   shuffle(store.get('phrases.' + lang, []).filter(p => p && p.t && (!psrs[p.t] || isDue(psrs[p.t])))).slice(0, 2).forEach(p => steps.push({ type: 'phr', p }));
 
   // denní cíl je výzva, ne strop (Robert: klidně všechny lekce za den) – každá lekce přinese nová slova
-  const perLesson = PACE[settings.pace]?.lesson ?? 3;
+  const perLesson = (PACE[settings.pace]?.lesson ?? 3) + ({ short: 0, normal: 1, long: 3 }[settings.lessonLen] ?? 1);
   // vybrané situace / témata (Můj program, Slovíčka → Co se chci učit); když jsou hotová, opakuje se téma
   // lekce spuštěná z cesty kurzu = slova právě té lekce; hotová lekce se zopakuje
   if (ctx.cat && !words.some(w => w.cat === ctx.cat && !data[w.id])) shuffle(words.filter(w => w.cat === ctx.cat && !steps.some(s => s.w === w))).slice(0, short ? 6 : 10).forEach(w => steps.push({ type: 'review', w }));
@@ -147,6 +149,22 @@ export function startLesson(ctx) {
     // diktát: věta jen zazní, napíšeš ji bez české předlohy
     if (T.has('listen')) pool.slice(nW).filter(s => s.tokens.length <= 7).slice(0, tW ? 1 : 2).forEach(s => steps.push({ type: 'dict', s })); }
 
+  // lekce nesmí skončit po pár úlohách: doplníme do minima podle délky (krátká 12, delší 22, dlouhá 34 úloh)
+  const MIN = LESSON_LEN[settings.lessonLen]?.min ?? 22;
+  const exN = () => steps.filter(s => !['coach', 'gram', 'intro'].includes(s.type)).length;
+  // 1) každé dnešní nové slovo si hned procvičíš
+  fresh.forEach(w => { if (!steps.some(s => s.w === w && s.type !== 'intro')) steps.push({ type: w.pic && tW ? 'pic' : 'review', w }); });
+  // 2) další věty ze slov, která znáš – střídají se způsoby
+  const cyc = [B ? (P.sentMode === 'write' ? 'write' : 'build') : 'choose', T.has('listen') ? 'hear' : 'choose', 'choose', WR ? 'write' : B ? 'build' : 'choose', T.has('speak') ? 'shadow' : 'choose'];
+  const moreS = (theme.length ? rest : [...rest]).filter(s => !steps.some(x => x.s === s));
+  for (let k = 0; exN() < MIN && moreS.length && k < 60; k++) { const type = cyc[k % cyc.length], s = moreS.shift(); steps.push({ type, s }); }
+  // 3) opakování naučených slov (nejdřív z tématu) – výběr, obrázek, psaní
+  const moreW = [...shuffle(learned.filter(w => inTheme(w))), ...shuffle(learned.filter(w => !inTheme(w)))].filter(w => !steps.some(s => s.w === w));
+  for (let k = 0; exN() < MIN && moreW.length && k < 60; k++) { const w = moreW.shift(); steps.push({ type: WR && k % 3 === 2 ? 'spell' : w.pic && tW && k % 3 === 1 ? 'pic' : 'review', w }); }
+
+  // 4) začátečník, který ještě nemá z čeho: druhé a třetí kolo na dnešní nová slova (obrázek, výběr, psaní)
+  const rounds = [tW ? 'pic' : 'review', WR ? 'spell' : 'review', 'review'];
+  for (let r = 0; r < rounds.length && exN() < MIN; r++) for (const w of shuffle([...fresh])) { if (exN() >= MIN) break; steps.push({ type: rounds[r] === 'pic' && !w.pic ? 'review' : rounds[r], w, again: true }); }
   if (steps.length) steps.unshift({ type: 'coach' });
   L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
   prepare();
