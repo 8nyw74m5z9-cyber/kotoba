@@ -1,6 +1,6 @@
 import { LANGS, CATS, KANA, KANA_GRID, GRAMMAR } from './data.js';
 import { schedule, intervalLabel, isDue, today } from './srs.js';
-import { speak, canListen, listen, normalize, voicesFor, voicesReady } from './speech.js';
+import { speak, canListen, listen, normalize, voicesFor, voiceGender, voicesReady } from './speech.js';
 import { renderChat, ICON_SPEAK, translate, assistant } from './chat.js';
 import { store, profiles } from './store.js';
 import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair, online, pushNow } from './sync.js';
@@ -10,9 +10,9 @@ import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openG
 import { renderSounds, soundsAct } from './sounds.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 30';
+export const VERSION = '4. 12. – 31';
 
-const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
+const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
   lang: store.get('lang', 'en'),
   tab: 'home',
@@ -32,7 +32,8 @@ const pick = a => a[Math.random() * a.length | 0];
 const L = () => LANGS[S.lang];
 const tts = () => S.lang === 'ja' ? 'ja-JP' : S.settings.enVoice;
 const vname = () => S.settings['voice_' + tts()] || '';
-const say = (text, g) => speak(text, tts(), S.settings.rate, g, g ? '' : vname());
+// bez vybraného konkrétního hlasu rozhoduje nastavené pohlaví (výchozí ženský)
+const say = (text, g) => speak(text, tts(), S.settings.rate, g || S.settings.voiceG || '', g ? '' : vname());
 const SAMPLE = () => S.lang === 'ja' ? 'こんにちは。お元気ですか？' : 'Hello! How are you today?';
 const sayWord = w => say(S.lang === 'ja' ? w.kana : w.t);
 const srs = () => store.get('srs.' + S.lang, {});
@@ -580,8 +581,9 @@ function renderSettings() {
     S.settings[k] = v;
     store.set('settings', S.settings);
     if (k === 'asstGender') say(S.lang === 'ja' ? 'こんにちは' : 'Hello there', v);
-    if (k === 'rate' || k.startsWith('voice_') || k === 'enVoice') say(SAMPLE());
-    if (k === 'enVoice') renderSettings();
+    if (k === 'voiceG') { S.settings['voice_' + tts()] = ''; store.set('settings', S.settings); }
+    if (k === 'rate' || k.startsWith('voice_') || k === 'enVoice' || k === 'voiceG') say(SAMPLE());
+    if (k === 'enVoice' || k === 'voiceG') renderSettings();
     if (k === 'dark' || k === 'gentle' || k === 'bg' || k === 'look') applyTheme(S.settings);
     if (k === 'asstGender') renderSettings();
     if (k === 'pace') { S.settings.newPerDay = PACE[v].day; store.set('settings', S.settings); renderSettings(); toast(`Teď až ${PACE[v].lesson} nových slov v lekci, ${PACE[v].day} za den.`); }
@@ -606,9 +608,15 @@ function voiceHtml(st) {
   const lang = tts(), list = voicesFor(lang), key = 'voice_' + lang;
   if (!list.length && !voicesWaited) { voicesWaited = true; voicesReady().then(() => { if (S.tab === 'settings') renderSettings(); }); }
   const who = lang === 'ja-JP' ? 'japonský' : lang === 'en-GB' ? 'britský' : 'americký';
-  if (!list.length) return `<p class="muted small">Telefon nemá ${who} hlas. Přidej ho: Nastavení → Zpřístupnění → Předčítaný obsah → Hlasy → ${lang === 'ja-JP' ? 'Japonština (Kyoko / Otoya)' : 'Angličtina (' + (lang === 'en-GB' ? 'Daniel, Kate' : 'Samantha, Ava') + ')'} – stáhni verzi „Vylepšený“. Pak aplikaci zavři a otevři.</p>`;
-  const opts = [['', 'Automaticky (nejlepší)'], ...list.map(v => [v.name, v.name.replace(/\s*\(.*\)$/, '')])];
-  return `<label>Hlas (${who})<select data-s="${key}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${(st[key] || '') === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
+  const gSel = `<label>Hlas<select data-s="voiceG">${[['f', 'Ženský'], ['m', 'Mužský'], ['', 'Je mi to jedno']].map(([v, n]) => `<option value="${v}" ${(st.voiceG || '') === v ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`;
+  if (!list.length) return gSel + `<p class="muted small">Telefon nemá ${who} hlas. Přidej ho: Nastavení → Zpřístupnění → Předčítaný obsah → Hlasy → ${lang === 'ja-JP' ? 'Japonština (Kyoko / Otoya)' : 'Angličtina (' + (lang === 'en-GB' ? 'Daniel, Kate' : 'Samantha, Ava') + ')'} – stáhni verzi „Vylepšený“. Pak aplikaci zavři a otevři.</p>`;
+  const sym = n => ({ f: ' ♀', m: ' ♂' }[voiceGender(n)] || '');
+  const g = st.voiceG || '', has = gg => list.some(v => voiceGender(v.name) === gg);
+  const gName = g === 'm' ? 'mužský' : 'ženský';
+  const opts = [['', `Automaticky – ${g === 'm' ? 'mužský' : g === 'f' ? 'ženský' : 'nejlepší'}`], ...list.map(v => [v.name, v.name.replace(/\s*\(.*\)$/, '') + sym(v.name)])];
+  return `${gSel}
+      ${g && !has(g) && !st[key] ? `<p class="muted small">Telefon nemá ${gName} ${who} hlas, zatím čte jiný s upravenou výškou. Stáhni ho: Nastavení → Zpřístupnění → Předčítaný obsah → Hlasy → ${lang === 'ja-JP' ? 'Japonština → ' + (g === 'f' ? 'Kyoko' : 'Otoya') : 'Angličtina → ' + (g === 'f' ? (lang === 'en-GB' ? 'Kate, Serena nebo Stephanie' : 'Samantha nebo Ava') : (lang === 'en-GB' ? 'Daniel nebo Arthur' : 'Tom nebo Evan'))} (verze „Vylepšený“), pak aplikaci zavři a otevři.</p>` : ''}
+      <label>Konkrétní hlas (${who})<select data-s="${key}">${opts.map(([v, n]) => `<option value="${esc(v)}" ${(st[key] || '') === v ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select></label>
       <button class="btn soft" data-a="voicetest">▶ Poslechnout hlas</button>
       <p class="muted small">Zní hlas roboticky? Na iPhonu stáhni lepší: Nastavení → Zpřístupnění → Předčítaný obsah → Hlasy → ${lang === 'ja-JP' ? 'Japonština' : 'Angličtina'} → „Vylepšený“.</p>`;
 }

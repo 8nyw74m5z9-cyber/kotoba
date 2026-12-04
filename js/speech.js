@@ -7,13 +7,16 @@ if (window.speechSynthesis) {
 }
 
 // Známá jména hlasů (iOS, macOS, Windows, Android) podle pohlaví – hlasové API pohlaví neuvádí.
-const FEMALE = /samantha|karen|moira|tessa|serena|kate|fiona|victoria|allison|ava|susan|zira|hazel|libby|sonia|jenny|aria|nicky|martha|kyoko|o-ren|haruka|ayumi|nanami|female|žena/i;
+const FEMALE = /samantha|karen|moira|tessa|serena|kate|fiona|victoria|allison|ava|susan|zira|hazel|libby|sonia|jenny|aria|nicky|martha|stephanie|catherine|zoe|joelle|evan?gelin|kyoko|o-ren|haruka|ayumi|nanami|female|žena/i;
 const MALE = /daniel|alex|tom|aaron|arthur|oliver|rishi|gordon|david|mark|george|ryan|guy|otoya|hattori|ichiro|keita|male|muž/i;
 
 // Robotické a „legrační“ hlasy iOS/macOS (Eloquence, novelty) – nikdy je nevybírat.
 const BAD = /eddy|flo|grandma|grandpa|reed|rocko|sandy|shelley|albert|bad news|bahh|bells|boing|bubbles|cellos|good news|jester|organ|superstar|trinoids|whisper|wobble|zarvox|junior|ralph|kathy|fred|compact/i;
 const GOOD = /premium|enhanced|vylepšen|prémiov|siri|natural|neural|online|google/i;
 const norm = l => (l || '').replace('_', '-');
+
+// pohlaví hlasu podle jména: 'f', 'm' nebo ''
+export const voiceGender = name => FEMALE.test(name) && !/male/i.test(name) ? 'f' : MALE.test(name) ? 'm' : '';
 
 // Hlasy pro daný jazyk (en-GB, en-US, ja-JP) – nejlepší první. Jen přesná varianta jazyka.
 export function voicesFor(lang) {

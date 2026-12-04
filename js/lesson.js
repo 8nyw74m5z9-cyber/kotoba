@@ -80,11 +80,12 @@ const FREE = {
     'ます ません ました ましょう います いません いました いる ある あります ありません ありました ない する します しません しました しましょう して した したい しない ' +
     'この その あの どの これ それ あれ どれ ここ そこ あそこ こと もの ' +
     'では には とは でも も じゃ る ねえ よると によると ' +
-    'プラハ アンナ とうきょう ふじさん チェコ ブルノ なごや きょうと おおさか なら ノヴァーコヴァー インスタ エス エム エル').split(' '),
+    'ふつか みっか よっか むいか なのか ようか ここのか とおか ' +
+    'プラハ アンナ とうきょう ふじさん チェコ ブルノ なごや なごや たなか きょうと おおさか なら ノヴァーコヴァー インスタ エス エム エル').split(' '),
   en: ("a an the is are am was were be been being i you he she it we they me him us them my your his her our their its to of and or but " +
     "in on at for with from by about this that these those there here not no do does did have has had will would shall should can could " +
     "let's some any more much many all very so too than what who how where when why which doing going " +
-    "prague brno anna japan sparta novák instagram olomouc").split(' '),
+    "prague brno anna japan sparta novák instagram olomouc tom mr smith").split(' '),
 };
 let L_known = null;
 const FREE_SET = { ja: new Set(FREE.ja), en: new Set(FREE.en) };
@@ -100,11 +101,13 @@ function conj(w, k) {
   if (w.length >= 2 && last === 'い') { const s = w.slice(0, -1); ['く', 'くない', 'かった', 'くて', 'くなかった', 'そう', 'すぎます', 'すぎる', 'ければ'].forEach(x => k.add(s + x)); }
   if (w.length < 2 || !IROW[last]) return;
   const s = w.slice(0, -1);
-  if (last === 'る') { MASU.slice(1).forEach(x => k.add(s + x)); ['て', 'た', 'ない', 'なかった', 'ないで', 'なければ', 'られる', 'られます', 'れば', 'よう'].forEach(x => k.add(s + x)); }
+  if (last === 'る') { MASU.slice(1).forEach(x => k.add(s + x)); ['て', 'た', 'たら', 'ない', 'なかった', 'ないで', 'なければ', 'られる', 'られます', 'られました', 'れば', 'よう'].forEach(x => k.add(s + x)); }
   const i = s + IROW[last], te = w === 'いく' ? 'いって' : s + TE[last];
   MASU.forEach(x => k.add(i + x)); k.add(te); k.add(te.slice(0, -1) + (te.endsWith('で') ? 'だ' : 'た'));
   ['ない', 'なかった', 'ないで', 'なければ'].forEach(x => k.add(s + AROW[last] + x));
-  ['る', 'ます', 'ません', 'ば'].forEach(x => k.add(s + EROW[last] + x)); // はらえます, おりれば k.add(te + 'いる'); k.add(te + 'います');
+  ['る', 'ます', 'ません', 'ば'].forEach(x => k.add(s + EROW[last] + x)); // はらえます, おりれば
+  ['れる', 'れます', 'れました', 'れて'].forEach(x => k.add(s + AROW[last] + x)); // ぬすまれました (trpný rod)
+  k.add(te.slice(0, -1) + (te.endsWith('で') ? 'だら' : 'たら')); // まちがえたら k.add(te + 'いる'); k.add(te + 'います');
 }
 function knownTokens(lang, ws) {
   const k = new Set(FREE[lang]);
@@ -118,7 +121,7 @@ function knownTokens(lang, ws) {
 const IRREG = { has: 'have', had: 'have', got: 'get', went: 'go', gone: 'go', came: 'come', saw: 'see', seen: 'see', ate: 'eat', drank: 'drink', bought: 'buy',
   told: 'tell', took: 'take', taken: 'take', gave: 'give', found: 'find', made: 'make', said: 'say', thought: 'think', left: 'leave', met: 'meet', won: 'win',
   lost: 'lose', felt: 'feel', paid: 'pay', sent: 'send', wrote: 'write', written: 'write', spoke: 'speak', broke: 'break', forgot: 'forget', knew: 'know',
-  slept: 'sleep', bit: 'bite', eaten: 'eat', caught: 'catch', forgotten: 'forget', fallen: 'fall', fell: 'fall', lay: 'lie', better: 'good', best: 'good', worse: 'bad', worst: 'bad', children: 'child', people: 'person', men: 'man', women: 'woman' };
+  slept: 'sleep', bit: 'bite', eaten: 'eat', caught: 'catch', stolen: 'steal', stole: 'steal', caught: 'catch', forgotten: 'forget', fallen: 'fall', fell: 'fall', lay: 'lie', better: 'good', best: 'good', worse: 'bad', worst: 'bad', children: 'child', people: 'person', men: 'man', women: 'woman' };
 function enKnown(t, known) {
   if (known.has(t)) return true;
   if (t.includes("'")) { // I've, isn't, can't, Let's…
@@ -136,7 +139,7 @@ const NUM = '(?:いち|いっ|に|さん|よん|よ|し|ご|ろく|ろっ|なな
 const CNT = '(?:じ|ふん|ぷん|さい|かい|がい|まい|ほん|ぼん|ぽん|ひき|びき|ぴき|ねん|じかん|えん|ど|にち|じょう|ばん|こ|にん|がつ|ばい|かげつ|しゅうかん)?';
 const NUM_RE = new RegExp('^' + NUM + '+' + CNT + '$');
 function tokKnown(t, known, lang) {
-  if (lang === 'ja' && /[、,]/.test(t)) return t.split(/[、,]/).every(x => tokKnown(x, known, lang));
+  if (lang === 'ja' && /[、,。]/.test(t)) return t.split(/[、,。]/).filter(Boolean).every(x => tokKnown(x, known, lang));
   if (lang === 'en' && /^[a-z]+-[a-z]+$/i.test(t.replace(/[.,!?]/g, '')) && !known.has(tnorm(t, lang))) return tnorm(t, lang).split('-').every(x => tokKnown(x, known, lang));
   if (/^["“„「].*["”」]$/.test(t.replace(/[.,!?]$/, ''))) return true; // citované slovo („pes“, 「dog」)
   t = tnorm(t, lang); if (!t || known.has(t)) return true;
