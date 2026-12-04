@@ -780,3 +780,10 @@ body.look-retro.dark { --ink: #eee; background: repeating-linear-gradient(90deg,
 .look-retro.dark :is(h1, .section) { color: #c9d2e0; text-shadow: 0 -1px 0 #000; }
 .wod-pic.letter { font: 800 26px var(--round); color: var(--accent-ink); }
 body[data-lang="ja"] .wod-pic.letter { font-family: var(--jp-sans); }
+
+/* 3D obrázky (Fluent Emoji) místo plochých emoji */
+img.fe { width: 1em; height: 1em; object-fit: contain; vertical-align: -0.12em; display: inline-block; pointer-events: none; filter: drop-shadow(0 .04em .06em rgba(0,0,0,.18)); }
+.pic img.fe, .bigpic img.fe { width: 1.15em; height: 1.15em; }
+.ni img.fe { width: 38px; height: 38px; }
+.node.todo .ni img.fe { filter: grayscale(.85) opacity(.8); }
+.wod-pic img.fe { width: 36px; height: 36px; }

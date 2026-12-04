@@ -7,7 +7,7 @@ import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair,
 import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus } from './lesson.js';
 
-export const VERSION = '4. 12. – 22';
+export const VERSION = '4. 12. – 23';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
