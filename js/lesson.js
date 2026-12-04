@@ -38,12 +38,13 @@ export function startLesson(ctx) {
   const psrs = store.get('phrSrs.' + lang, {});
   shuffle(store.get('phrases.' + lang, []).filter(p => p && p.t && (!psrs[p.t] || isDue(psrs[p.t])))).slice(0, 2).forEach(p => steps.push({ type: 'phr', p }));
 
-  const newLeft = Math.max(0, settings.newPerDay + bonusToday(lang) - newToday(lang));
+  const perLesson = PACE[settings.pace]?.lesson ?? 3;
+  // denní cíl je výzva, ne strop: po splnění se dá učit dál – každá další lekce přinese nová slova
+  const newLeft = lessonDoneToday() ? perLesson : Math.max(0, settings.newPerDay + bonusToday(lang) - newToday(lang));
   // vybraná témata (Slovíčka → Co se chci učit); když jsou hotová, jde se dál podle kurzu
   const focus = store.get('focus.' + lang, []);
   let freshPool = words.filter(w => !data[w.id] && focus.includes(w.cat));
   if (!freshPool.length) freshPool = words.filter(w => !data[w.id]);
-  const perLesson = PACE[settings.pace]?.lesson ?? 3;
   const fresh = freshPool.slice(0, Math.min(perLesson, newLeft));
   // rozjeté lekce kurzu = okruhy, ze kterých už něco umím (nebo se právě začínají)
   const started = new Set(words.filter(w => data[w.id]).map(w => w.cat));
@@ -62,10 +63,14 @@ export function startLesson(ctx) {
   const nBuild = short ? 1 : 2;
   const okS = SENTENCES[lang].filter(s => coverage(s, known, lang) === 1);
   const freshCats = new Set(fresh.map(w => w.cat));
-  const sents = [...shuffle(okS.filter(s => s.unit && freshCats.has(s.unit))), ...shuffle(okS.filter(s => !(s.unit && freshCats.has(s.unit))))];
+  // věty k opakování (opakování s rozestupy jako u slovíček) – přijdou hned po nových větách
+  const ss = store.get('sentSrs.' + lang, {});
+  const dueS = shuffle(okS.filter(s => isDue(ss[s.t]))).slice(0, short ? 2 : 3);
+  const rest = [...shuffle(okS.filter(s => s.unit && freshCats.has(s.unit))), ...shuffle(okS.filter(s => !(s.unit && freshCats.has(s.unit))))].filter(s => !dueS.includes(s));
+  const sents = [...rest.slice(0, nBuild), ...dueS, ...rest.slice(nBuild)];
   L_known = known;
-  const kinds = ['build', ...(nBuild > 1 ? ['build'] : []), 'choose', 'hear', 'shadow'];
-  kinds.slice(0, sents.length).forEach((type, k) => steps.push({ type, s: sents[k] }));
+  const kinds = ['build', ...(nBuild > 1 ? ['build'] : []), ...dueS.map(() => 'build'), 'choose', 'hear', 'shadow'];
+  kinds.slice(0, sents.length).forEach((type, k) => steps.push({ type, s: sents[k], rev: dueS.includes(sents[k]) }));
 
   if (steps.length) steps.unshift({ type: 'coach' });
   L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
@@ -206,6 +211,8 @@ function coachIntro() {
   const parts = [];
   if (n('review')) parts.push(`zopakujeme <b>${n('review')}</b> ${n('review') === 1 ? 'slovíčko' : n('review') < 5 ? 'slovíčka' : 'slovíček'}`);
   if (fresh.length) parts.push(`naučíš se <b>${fresh.length}</b> ${fresh.length < 5 ? 'nová slova' : 'nových slov'}${cats.length ? ` z lekce <b>${esc(cats.join(', '))}</b>` : ''}`);
+  const rv = S.filter(s => s.rev).length;
+  if (rv) parts.push(`vrátíme se k <b>${rv}</b> ${rv === 1 ? 'větě' : 'větám'} z minula`);
   if (sents) parts.push(`procvičíš <b>${sents}</b> ${sents < 5 ? 'věty' : 'vět'} – jen ze slov, která už znáš`);
   const tip = !sents && fresh.length ? 'Věty přijdou, až budeš mít pár slov. Teď si hlavně poslechni výslovnost a zkus slova říct nahlas.'
     : 'Když si nebudeš jistý/á, ťukni na 💡 – ukážu ti, co které slovo znamená.';
@@ -257,9 +264,18 @@ function award(n) { L.xp += n; addXp(L.ctx.lang, n); }
 function feedback(ok) {
   L.answered = true; L.ok = ok;
   const cur = L.steps[L.i]; if (cur?.w) L.ctx.noteAnswer?.(cur.w.id, ok);
+  if (cur?.s && ['build', 'choose', 'hear'].includes(cur.type)) noteSent(cur.s, ok && !cur.hint);
   if (ok) { L.right++; award(3); L.msg = L.ctx.lang === 'ja' && Math.random() < 0.35 ? pick(PRAISE_JA) : pick(PRAISE); }
   else { award(1); L.msg = pick(COMFORT); if (cur?.w) L.miss.push(cur.w); if (cur?.s) L.missS.push(cur.s); }
 }
+
+// opakování vět: správně → interval roste, chyba (nebo 💡) → zítra znovu
+function noteSent(s, ok) {
+  const k = 'sentSrs.' + L.ctx.lang, d = store.get(k, {}), prev = d[s.t];
+  d[s.t] = ok ? schedule(prev, 2) : { ...schedule(null, 1), lapses: (prev?.lapses || 0) + 1 };
+  store.set(k, d);
+}
+export function dueSentences(lang) { const d = store.get('sentSrs.' + lang, {}); return Object.values(d).filter(isDue).length; }
 
 const sentText = s => s.t;
 function sentFace(s, lang, romaji) {
@@ -327,7 +343,7 @@ export function renderLesson() {
       }).join('')}</div>${fb}${L.answered ? next : ''}`;
   } else if (st.type === 'build') {
     const used = new Set(L.built.map(b => b.k));
-    body = `<p class="lesson-kind">Slož větu</p>
+    body = `<p class="lesson-kind">${st.rev ? 'Věta z minula 🔁' : 'Slož větu'}</p>
       <div class="quiz-card"><p class="cz-sent">${esc(st.s.cz)}</p></div>
       <div class="slots ${L.answered ? (L.ok ? 'ok' : 'no') : ''}">${L.built.map(b => `<button class="tok on" data-l="unb" data-k="${b.k}">${esc(b.t)}</button>`).join('') || '<span class="muted small">Klepej na slova dole…</span>'}</div>
       ${L.answered ? `${!L.ok ? `<div class="solution">${sentFace(st.s, lang, settings.romaji)}</div>` : (lang === 'ja' && settings.romaji ? `<div class="ro center-text">${esc(st.s.ro)}</div>` : '')}${fb}

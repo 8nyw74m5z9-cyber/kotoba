@@ -1,19 +1,19 @@
-// Zahrádka: strom roste za aktivitu (kapky vody = body za učení), za kapky se kupují ozdoby,
+// Zahrádka (prahy ×4 od verze 33 – Robert: roste moc rychle): strom roste za aktivitu (kapky vody = body za učení), za kapky se kupují ozdoby,
 // po dnešní lekci čeká denní dárek. Každý profil má svůj strom; oba jazyky ho zalévají společně.
 let C = null;
 export function initGarden(ctx) { C = ctx; }
 
 const STAGES = [
   [0, 'Semínko', 'Zasazeno. Každá lekce je kapka vody.'],
-  [20, 'Klíček', 'Vykukuje první zelená!'],
-  [60, 'Výhonek', 'Roste – jen tak dál.'],
-  [150, 'Stromeček', 'Už má pár větviček.'],
-  [300, 'Mladý strom', 'Pěkně zesílil.'],
-  [550, 'Strom', 'Opravdový strom. To je práce!'],
-  [900, 'Košatý strom', 'Dává stín celé zahradě.'],
-  [1400, 'Kvetoucí sakura', 'Rozkvetl! 🌸'],
-  [2200, 'Sakura s plody', 'Nese plody tvé píle.'],
-  [3500, 'Zlatý strom', 'Legenda. Tohle se jen tak nevidí.'],
+  [80, 'Klíček', 'Vykukuje první zelená!'],
+  [250, 'Výhonek', 'Roste – jen tak dál.'],
+  [600, 'Stromeček', 'Už má pár větviček.'],
+  [1200, 'Mladý strom', 'Pěkně zesílil.'],
+  [2200, 'Strom', 'Opravdový strom. To je práce!'],
+  [3600, 'Košatý strom', 'Dává stín celé zahradě.'],
+  [5500, 'Kvetoucí sakura', 'Rozkvetl! 🌸'],
+  [8000, 'Sakura s plody', 'Nese plody tvé píle.'],
+  [12000, 'Zlatý strom', 'Legenda. Tohle se jen tak nevidí.'],
 ];
 export const SHOP = [
   ['mushroom', '🍄', 'Houbičky', 40], ['flowers', '🌷', 'Záhon tulipánů', 70], ['bench', '🪑', 'Lavička', 90],
@@ -84,7 +84,7 @@ function scene(g, big) {
 // ---------- karta na přehledu ----------
 export function gardenCard() {
   if (!C) return '';
-  const g = st(), s = g.stage, next = STAGES[s + 1], pct = next ? Math.round((g.earned - STAGES[s][0]) / (next[0] - STAGES[s][0]) * 100) : 100;
+  const g = st(), s = g.stage, next = STAGES[s + 1], pct = next ? Math.max(0, Math.min(100, Math.round((g.earned - STAGES[s][0]) / (next[0] - STAGES[s][0]) * 100))) : 100; // růst zpomalen ve verzi 33 – už vyrostlý strom nezmenšujeme
   const gift = giftReady();
   return `<button class="gcard" data-a="go" data-t="garden">
     ${scene(g, false)}

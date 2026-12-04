@@ -31,8 +31,11 @@ function pickVoice(lang, gender, name) {
   if (!cands.length) cands = voices.filter(v => norm(v.lang).startsWith(lang.slice(0, 2)) && !BAD.test(v.name));
   if (!cands.length) return null;
   const want = gender === 'm' ? MALE : gender === 'f' ? FEMALE : null;
+  const fits = v => want.test(v.name) && !(gender === 'm' && FEMALE.test(v.name));
+  // žádný hlas zvoleného pohlaví v přesné variantě (iPhone má en-GB jen Daniela) → vezmi jinou variantu jazyka (en-US, en-AU…)
+  if (want && !cands.some(fits)) { const alt = voices.filter(v => norm(v.lang).startsWith(lang.slice(0, 2)) && !BAD.test(v.name) && fits(v)); if (alt.length) cands = alt; }
   const other = gender === 'm' ? FEMALE : MALE;
-  const score = v => (norm(v.lang) === lang ? 10 : 0)
+  const score = v => (norm(v.lang) === lang ? 4 : 0)
     + (want && want.test(v.name) && !(gender === 'm' && FEMALE.test(v.name)) ? 6 : 0)
     + (want && other.test(v.name) ? -6 : 0)
     + (GOOD.test(v.name) ? 3 : 0)

@@ -5,15 +5,15 @@ import { renderChat, ICON_SPEAK, translate, assistant } from './chat.js';
 import { store, profiles } from './store.js';
 import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair, online, pushNow } from './sync.js';
 import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, onXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
-import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus } from './lesson.js';
+import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus, dueSentences } from './lesson.js';
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
 import { renderSounds, soundsAct } from './sounds.js';
 import { initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 32';
+export const VERSION = '4. 12. – 33';
 
-const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'sky', why: '', bg: 'live', look: 'glass' };
+const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
   lang: store.get('lang', 'en'),
   tab: 'home',
@@ -32,7 +32,8 @@ const pick = a => a[Math.random() * a.length | 0];
 
 const L = () => LANGS[S.lang];
 const tts = () => S.lang === 'ja' ? 'ja-JP' : S.settings.enVoice;
-const vname = () => S.settings['voice_' + tts()] || '';
+// konkrétní hlas jen když sedí se zvoleným pohlavím (dřív uložený mužský hlas přebíjel volbu „Ženský“)
+const vname = () => { const n = S.settings['voice_' + tts()] || '', g = S.settings.voiceG; return n && g && voiceGender(n) && voiceGender(n) !== g ? '' : n; };
 // bez vybraného konkrétního hlasu rozhoduje nastavené pohlaví (výchozí ženský)
 const say = (text, g) => speak(text, tts(), S.settings.rate, g || S.settings.voiceG || '', g ? '' : vname());
 const SAMPLE = () => S.lang === 'ja' ? 'こんにちは。お元気ですか？' : 'Hello! How are you today?';
@@ -111,10 +112,13 @@ function lessonCtx() {
   };
 }
 
+// klidnější úvodní dlaždice (Robert: modrá ruší) – jednou převést starý výchozí „sky“ na „paper“
+function migrateSettings() { if (!S.settings.heroV) { S.settings.heroV = 2; if (S.settings.hero === 'sky') S.settings.hero = 'paper'; store.set('settings', S.settings); } }
 // po přepnutí profilu načíst jeho nastavení a jazyk
 function loadProfile() {
   S.lang = store.get('lang', 'en');
   S.settings = { ...DEFAULTS, ...store.get('settings', {}) };
+  migrateSettings();
   S.sess = null; S.lis.q = null; S.lis.score = [0, 0]; S.lis.streak = 0; S.memo = null; S.kana.q = null; S.kana.score = [0, 0];
   applyTheme(S.settings);
   const p = profiles.current();
@@ -145,7 +149,7 @@ function renderHome() {
   const learnedToday = Math.min(S.settings.newPerDay, newToday());
   const ringP = done ? 100 : Math.round(learnedToday / Math.max(1, S.settings.newPerDay) * 100);
   const ringTxt = done ? '✓' : ringP + '%';
-  const cheer = done ? `Dnešní lekce je hotová${voc ? ', ' + voc : ''}. Můžeš si dát ještě jednu, nebo si zahrát.`
+  const cheer = done ? `Denní výzva splněna${voc ? ', ' + voc : ''}! Můžeš se učit dál – každá další lekce přinese nová slova.`
     : days === 0 ? `Vítej${voc ? ', ' + voc : ''}! Začneme úplně v klidu – jen pár slovíček.`
     : n >= 2 ? `${voc ? voc + ', už' : 'Už'} ${n} ${n <= 4 ? 'dny' : 'dní'} v řadě – to je krása.` : `Pár minut denně stačí${voc ? ', ' + voc : ''}. Do toho!`;
   view.innerHTML = `<section class="page">
@@ -161,7 +165,6 @@ function renderHome() {
     ${gardenCard()}
     ${wodHtml()}
     ${goalHtml()}
-    ${done && !newLeft && words.some(w => !data[w.id]) ? `<button class="btn soft wide more-words" data-a="morewords">✨ Chci dnes ještě 5 nových slov</button>` : ''}
     <div class="levels">
       <button class="lv" data-a="go" data-t="profile">
         <small>Úroveň jazyka</small><b>${st.cefr.code} · ${st.cefr.name}</b>
@@ -175,7 +178,7 @@ function renderHome() {
       </button>
     </div>
     <div class="stats">
-      <div class="stat"><b>${due}</b><span>k opakování</span></div>
+      <div class="stat"><b>${due}</b><span>k opakování${dueSentences(S.lang) ? ` + ${dueSentences(S.lang)} vět` : ''}</span></div>
       <div class="stat"><b>${newLeft}</b><span>nových dnes</span></div>
       <div class="stat"><b>${streak()}</b><span>${streak() === 1 ? 'den v řadě' : 'dní v řadě'}</span></div>
     </div>
@@ -949,7 +952,7 @@ const ACTIONS = {
   saveprof: () => saveProfile(),
   reset: () => {
     if (!confirm(`Opravdu smazat veškerý postup – ${L().name.toLowerCase()}? Nelze vrátit.`)) return;
-    ['srs.', 'new.', 'chat.', 'memo.best.', 'focus.'].forEach(k => store.remove(k + S.lang));
+    ['srs.', 'sentSrs.', 'new.', 'chat.', 'memo.best.', 'focus.'].forEach(k => store.remove(k + S.lang));
     const x = store.get('xp', {}); x[S.lang] = 0; store.set('xp', x);
     if (S.lang === 'ja') store.remove('kana');
     go('home');
@@ -1016,6 +1019,7 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(S.settings); });
 function soundsCtx() { return { view, store, say, xp, markActive, ICON_SPEAK }; }
+migrateSettings();
 initGarden({ store, toast, confetti, view, today, streak, lessonDoneToday });
 onXp(addDrops);
 initPractice({ S, L, srs, say, speakCz: t => speak(t, 'cs-CZ', S.settings.rate), xp, markActive, toast, renderListen,

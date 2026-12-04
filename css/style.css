@@ -915,3 +915,6 @@ body.dark .gl { background: rgba(255,255,255,.08); }
 .check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
 .gram-q { text-align: center; }
 .gram-ask { font-size: 15px; color: var(--muted); margin: 4px 0 10px; }
+/* v33 – klidnější úvodní dlaždice */
+.hero-paper h1.greet { font-size: 26px; margin-top: 12px; }
+.hero-paper::after { opacity: .06; }
