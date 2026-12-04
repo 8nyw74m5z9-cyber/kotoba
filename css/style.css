@@ -951,3 +951,8 @@ html body.dark .hero:not(.hero-paper) .hero-go { background: #fff; color: #222; 
 .cs.cur { border: 2px solid var(--accent); box-shadow: 0 6px 18px -8px var(--accent); }
 .cs.full { opacity: .75; }
 body.dark .cs { background: rgba(255,255,255,.06); }
+/* v36 – ve hrách je Další vždy nad plovoucí lištou, obrázek menší */
+:is([data-a=lnext], [data-x=mnext], [data-p=gnext], [data-snd=next]).btn.primary { position: sticky; bottom: calc(96px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 22px -6px rgba(0,0,0,.4); }
+.look-retro :is([data-a=lnext], [data-x=mnext], [data-p=gnext], [data-snd=next]).btn.primary { bottom: calc(64px + env(safe-area-inset-bottom)); }
+body:not(.focus) .quiz-card { padding: 18px 16px 12px; margin: 10px 0; }
+body:not(.focus) .quiz-card .bigpic { font-size: 76px; }
