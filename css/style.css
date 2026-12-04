@@ -918,3 +918,10 @@ body.dark .gl { background: rgba(255,255,255,.08); }
 /* v33 – klidnější úvodní dlaždice */
 .hero-paper h1.greet { font-size: 26px; margin-top: 12px; }
 .hero-paper::after { opacity: .06; }
+/* v34 – lekce se vejde na displej: menší obrázek, kompaktnější karty, Pokračovat/Zkontrolovat vždy na očích */
+body.focus .quiz-card { padding: 16px 16px 12px; margin: 8px 0; }
+body.focus .bigpic { font-size: 72px; }
+body.focus .lesson-kind { margin-bottom: 4px; }
+body.focus .lesson-head { margin: 6px 0 8px; }
+body.focus .opts .opt { padding-top: 11px; padding-bottom: 11px; }
+body.focus .btn.primary.wide { position: sticky; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 5; box-shadow: 0 6px 22px -6px rgba(0,0,0,.35); }
