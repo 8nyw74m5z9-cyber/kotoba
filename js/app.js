@@ -20,7 +20,7 @@ import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 47';
+export const VERSION = '4. 12. – 48';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -1130,7 +1130,8 @@ if ('serviceWorker' in navigator && location.protocol !== 'file:') {
   });
 }
 document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(S.settings); });
-function soundsCtx() { return { view, store, say, xp, markActive, ICON_SPEAK }; }
+// výslovnost: pomaleji (0.7) a volitelně druhým přízvukem – u minimálních dvojic je rozdíl líp slyšet
+function soundsCtx() { return { view, store, say, xp, markActive, ICON_SPEAK, slow: (t, alt) => alt ? speak(t, S.settings.enVoice === 'en-GB' ? 'en-US' : 'en-GB', 0.7, S.settings.voiceG || '') : speak(t, tts(), 0.7, S.settings.voiceG || '', vname()) }; }
 migrateSettings();
 initGarden({ store, toast, confetti, view, today, streak, lessonDoneToday });
 onXp(addDrops);

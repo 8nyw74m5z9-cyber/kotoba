@@ -96,6 +96,9 @@ export function startLesson(ctx) {
   if (WR) shuffle(fresh.length ? [...fresh] : learned.filter(inTheme)).filter(w => !steps.some(s => s.type === 'spell' && s.w === w)).slice(0, short ? 2 : 3).forEach(w => steps.push({ type: 'spell', w }));
   // japonské písmo: poznat správné kandži ke slovu (kana + význam → znak)
   if (lang === 'ja' && tW) shuffle([...fresh, ...learned.filter(inTheme)].filter(w => KJ.test(w.t))).slice(0, short ? 1 : 2).forEach(w => steps.push({ type: 'kanji', w }));
+  // japonské psaní rukou: celé slovo znak po znaku prstem (2–5 znaků, nejdřív dnešní nová)
+  if (lang === 'ja' && WR) [...shuffle([...fresh]), ...shuffle(learned.filter(inTheme))].filter(w => /^[぀-ヿ一-龯]{2,5}$/.test(w.t))
+    .filter((w, i, a) => a.indexOf(w) === i).slice(0, short ? 1 : 2).forEach(w => steps.push({ type: 'draw', w }));
 
   // věty jen takové, jejichž slova už znám (naučená + dnešní nová + nižší úrovně); jinak by skládání bylo hádání
   const known = knownTokens(lang, [...learned, ...fresh, ...assumed]);
@@ -266,6 +269,7 @@ function coachIntro() {
   if (rv) parts.push(`vrátíme se k <b>${rv}</b> ${rv === 1 ? 'větě' : 'větám'} z minula`);
   const wk = S.filter(s => s.weak).length;
   if (wk) parts.push(`vrátíme se k <b>${wk}</b> ${wk === 1 ? 'slovu' : 'slovům'}, která ti nejdou`);
+  if (n('draw')) parts.push(`napíšeš prstem <b>${n('draw')}</b> ${n('draw') === 1 ? 'slovo' : 'slova'} znak po znaku`);
   if (n('spell')) parts.push(`napíšeš <b>${n('spell')}</b> ${n('spell') === 1 ? 'slovíčko' : n('spell') < 5 ? 'slovíčka' : 'slovíček'} na klávesnici`);
   if (sents) parts.push(`procvičíš <b>${sents}</b> ${sents < 5 ? 'věty' : 'vět'} – jen ze slov, která už znáš`);
   const tip = !sents && fresh.length ? 'Věty přijdou, až budeš mít pár slov. Teď si hlavně poslechni výslovnost a zkus slova říct nahlas.'
@@ -318,6 +322,20 @@ function prepare() {
   }
 }
 
+// plocha na psaní prstem (stejná jako v „Psaní“ – obtažený znak se nevyhodnocuje, porovnáš ho s předlohou)
+function drawPad(cv) {
+  if (!cv) return;
+  const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
+  cv.width = r.width * dpr; cv.height = r.height * dpr;
+  const g = cv.getContext('2d'); g.scale(dpr, dpr);
+  g.lineCap = g.lineJoin = 'round'; g.lineWidth = Math.max(8, r.width / 22);
+  g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#0fa3a3';
+  let on = false, last = null;
+  const pt = e => { const b = cv.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top]; };
+  cv.onpointerdown = e => { on = true; last = pt(e); cv.setPointerCapture(e.pointerId); };
+  cv.onpointermove = e => { if (!on) return; const p = pt(e); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; };
+  cv.onpointerup = cv.onpointercancel = () => { on = false; };
+}
 function award(n) { L.xp += n; addXp(L.ctx.lang, n); }
 
 function feedback(ok) {
@@ -422,6 +440,19 @@ export function renderLesson() {
       <div class="opts">${st.opts.map(o => { const c = L.answered ? (o.id === st.w.id ? 'right' : (o.id === L.pickedId ? 'wrong' : '')) : '';
         return `<button class="opt kj ${c}" data-l="kpick" data-id="${o.id}"><span class="oj">${esc(o.t)}</span>${L.answered && o.id !== st.w.id ? `<small>${esc(o.kana)} · ${esc(o.cz)}</small>` : ''}</button>`; }).join('')}</div>
       ${fb}${L.answered ? coachBubble(`<p class="small">Kandži nese <b>význam</b>, hiragana <b>výslovnost a koncovku</b>.${oku ? ` Tady je znak <b>${esc(kj)}</b> a za ním hiragana <b>${esc(oku)}</b> – ta se při časování mění, znak zůstává.` : ` Celé slovo <b>${esc(kj)}</b> se čte ${esc(st.w.kana)}.`}</p>`, L.ctx) + next : ''}`;
+  } else if (st.type === 'draw') {
+    const ch = [...st.w.t], i = st.ci || 0, all = i >= ch.length;
+    body = `<p class="lesson-kind">Napiš slovo prstem, znak po znaku 🖌️</p>
+      <div class="quiz-card draw-q">${st.w.pic ? `<div class="pic">${st.w.pic}</div>` : ''}<p class="cz-sent">${esc(st.w.cz)}</p><div class="ro">${esc(st.w.kana)}${settings.romaji ? ' · ' + esc(st.w.ro) : ''}</div>
+        <div class="dchars">${ch.map((c, k) => `<span class="${k < i || L.answered ? 'done' : k === i ? 'cur' : ''}">${k < i || L.answered ? esc(c) : k === i ? '?' : '·'}</span>`).join('')}</div></div>
+      ${!all ? `<div class="wbox"><div class="wghost ${st.peek || st.shown ? '' : 'hid'}" id="wGhost"><span>${esc(ch[i])}</span></div><canvas id="wCanvas"></canvas></div>
+        ${st.shown ? `<p class="muted center-text small">Porovnej svůj znak s předlohou${st.peek ? '' : ' – psal/a jsi zpaměti'}.</p><button class="btn primary wide" data-l="dnext">${i + 1 < ch.length ? 'Další znak ➜' : 'Hotovo ➜'}</button>`
+          : `<p class="muted center-text small">${i === 0 ? 'Zkus znak napsat zpaměti. Když nevíš, ťukni na Předlohu a obtáhni ho.' : `Znak ${i + 1} z ${ch.length}.`}</p>
+            <div class="two"><button class="btn soft" data-l="dpeek">👁️ Předloha</button><button class="btn soft" data-l="dclear">Smazat</button></div>
+            <button class="btn primary wide" data-l="dshow">Porovnat s předlohou</button>`}`
+      : !L.answered ? `<p class="center-text">Celé slovo: <b class="jp big-w">${esc(st.w.t)}</b></p><p class="center-text muted small">Odpověz si poctivě – ${st.used ? 's předlohou se počítá jako procvičení' : 'psal/a jsi zpaměti'}:</p>
+        <div class="two"><button class="btn soft" data-l="dgrade" data-v="0">Spletl/a jsem se</button><button class="btn primary" data-l="dgrade" data-v="1">Napsal/a jsem to</button></div>`
+      : fb + tipBox(st.w) + next}`;
   } else if (st.type === 'spell' || st.type === 'write' || st.type === 'dict') {
     const sent = st.type !== 'spell', dict = st.type === 'dict', tgt = typedTarget(st, lang);
     const hintTxt = !st.hint ? '' : sent ? st.s.tokens.slice(0, st.hint).join(' ') + ' …' : [...tgt].slice(0, st.hint).join('') + ' …';
@@ -454,6 +485,7 @@ export function renderLesson() {
   view.innerHTML = `<section class="page lesson">${head}${body}</section>`;
   bind();
   bindTyping();
+  if (st.type === 'draw') drawPad(view.querySelector('#wCanvas'));
   if (!L.spoken) {
     L.spoken = true;
     if ((st.type === 'intro' || st.type === 'review') && settings.autoSpeak) sayWord(st.w);
@@ -551,6 +583,11 @@ function bind() {
       if (sent) say(st.s.t); else sayWord(w);
       return renderLesson();
     }
+    if (a === 'dpeek') { st.peek = st.used = true; return renderLesson(); }
+    if (a === 'dclear') { const cv = L.ctx.view.querySelector('#wCanvas'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); return; }
+    if (a === 'dshow') { st.shown = true; L.ctx.view.querySelector('#wGhost')?.classList.remove('hid'); const b = el; b.outerHTML = `<button class="btn primary wide" data-l="dnext">${(st.ci || 0) + 1 < [...st.w.t].length ? 'Další znak ➜' : 'Hotovo ➜'}</button>`; bind(); return; }
+    if (a === 'dnext') { st.ci = (st.ci || 0) + 1; st.shown = st.peek = false; if (st.ci >= [...st.w.t].length) sayWord(st.w); return renderLesson(); }
+    if (a === 'dgrade') { const ok = el.dataset.v === '1'; feedback(ok); if (ok && st.used) L.msg = 'Dobře – příště to zkus bez předlohy.'; if (!ok) { const data = store.get('srs.' + lang, {}); data[st.w.id] = schedule(data[st.w.id], 0); store.set('srs.' + lang, data); } return renderLesson(); }
     if (a === 'kpick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'pick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'ch') { L.pickedK = +el.dataset.k; feedback(st.opts[L.pickedK] === st.s); if (st.type === 'choose') say(st.s.t); return renderLesson(); }
