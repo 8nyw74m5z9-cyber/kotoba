@@ -838,3 +838,39 @@ button.chip { cursor: pointer; }
 .bdg small { font-size: 11px; line-height: 1.2; color: var(--muted); }
 .form input[type=time] { border: 0; background: transparent; color: var(--muted); font-size: 15px; text-align: right; }
 .stars { display: block; color: #f5b301; letter-spacing: 2px; font-size: 18px; }
+
+/* ---------- Zahrádka a strom ---------- */
+.gcard { position: relative; width: 100%; display: flex; align-items: center; gap: 14px; padding: 10px 16px 10px 10px; margin-bottom: 12px; border-radius: var(--r); background: var(--surface); box-shadow: var(--lift); text-align: left; }
+.gcard .gscene { width: 92px; height: 92px; flex: none; }
+.gmain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 4px; }
+.gmain small { font-size: 12px; color: var(--muted); }
+.gmain small:first-child { color: var(--accent); font-weight: 700; }
+.gmain b { font: 800 18px var(--round); }
+.gift-dot { position: absolute; top: 8px; right: 10px; font-size: 22px; animation: bob 1.6s ease-in-out infinite; }
+.gscene { position: relative; border-radius: 22px; overflow: hidden; background: linear-gradient(#cfeefe, #eaf8e6 70%, #d9efc9); }
+body.dark .gscene { background: linear-gradient(#1c2b4a, #20324a 65%, #22381f); }
+.gscene.big { width: 100%; aspect-ratio: 1.15; margin: 4px 0 14px; box-shadow: var(--lift); }
+.gscene .tree { position: absolute; inset: 0; width: 100%; height: 100%; }
+.gscene.big .tree { animation: sway 6s ease-in-out infinite; transform-origin: 50% 92%; }
+@keyframes sway { 50% { transform: rotate(.8deg); } }
+.gscene.thirsty { filter: saturate(.7); }
+.deco { position: absolute; font-size: 20px; line-height: 1; z-index: 1; }
+.gscene.big .deco { font-size: 34px; }
+.gcard .deco { font-size: 13px; }
+.quote { display: flex; gap: 10px; align-items: flex-start; margin: 12px 0; }
+.quote p { margin: 0; font-style: italic; }
+.shop { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.sitem { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 12px 6px; border-radius: 18px; background: var(--surface); box-shadow: var(--lift); text-align: center; }
+.sitem .si { font-size: 32px; line-height: 1; }
+.sitem b { font-size: 13px; line-height: 1.2; }
+.sitem small { font-size: 12px; color: var(--accent-ink); font-weight: 700; }
+.sitem.own { outline: 2px solid var(--good); }
+.sitem.own small { color: var(--good); }
+.sitem.lock { opacity: .5; }
+.gift-btn { animation: pulse 1.6s ease-in-out infinite; }
+/* výslovnost (EN) */
+.row.snd { align-items: flex-start; }
+.ipa { flex: none; min-width: 64px; font: 700 18px var(--round); color: var(--accent-ink); padding-top: 4px; }
+.row.snd .chips { margin-bottom: 6px; }
+.row.snd small { display: block; line-height: 1.4; }
+.two-opts .opt { font-size: 22px; font-weight: 700; padding: 22px 12px; }

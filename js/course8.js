@@ -261,6 +261,11 @@ export const COURSE8 = {
   ],
   ja: [
     { unit: "Kuchyně a nádobí", words: [
+      "konvička na čaj|急須|きゅうす|kyūsu|🫖|",
+      "rychlovarná konvice|電気ケトル|でんきケトル|denki ketoru||",
+      "plotýnka, sporák|コンロ|コンロ|konro||",
+      "odměrka|計量カップ|けいりょうカップ|keiryō kappu||",
+      "jednorázové hůlky|割り箸|わりばし|waribashi|🥢|Před jídlem se rozlomí",
       "naběračka|お玉|おたま|otama||",
       "cedník|ざる|ざる|zaru||",
       "alobal|アルミホイル|アルミホイル|arumi hoiru||",
@@ -282,6 +287,8 @@ export const COURSE8 = {
       "víčko|蓋|ふた|futa||",
       "umýt nádobí|皿を洗う|さらをあらう|sara o arau||",
     ], sents: [
+      "Uvaříme čaj v konvičce.|きゅうす で おちゃ を いれましょう|kyūsu de ocha o iremashō",
+      "Kde je odměrka?|けいりょうカップ は どこ です か|keiryō kappu wa doko desu ka",
       "Mléko je v ledničce.|ぎゅうにゅう は れいぞうこ に あります|gyūnyū wa reizōko ni arimasu",
       "Kde jsou hůlky?|おはし は どこ です か|ohashi wa doko desu ka",
       "Můžu dostat sklenici vody?|おみず を いっぱい ください|omizu o ippai kudasai",
@@ -290,6 +297,11 @@ export const COURSE8 = {
       "Dvě misky, prosím.|ちゃわん を ふたつ ください|chawan o futatsu kudasai",
     ] },
     { unit: "Hudba", words: [
+      "zvuk|音|おと|oto||",
+      "potlesk|拍手|はくしゅ|hakushu|👏|",
+      "japonský buben|太鼓|たいこ|taiko|🥁|",
+      "enka (tradiční písně)|演歌|えんか|enka||",
+      "pobrukovat si|鼻歌|はなうた|hanauta||はなうた を うたう",
       "muzikant|ミュージシャン|ミュージシャン|myūjishan||",
       "skladatel|作曲家|さっきょくか|sakkyokuka||",
       "sbor (zpěv)|合唱|がっしょう|gasshō||",
@@ -311,6 +323,7 @@ export const COURSE8 = {
       "nástroj|楽器|がっき|gakki||",
       "rytmus|リズム|リズム|rizumu||",
     ], sents: [
+      "Mám rád/a zvuk bubnů taiko.|たいこ の おと が すき です|taiko no oto ga suki desu",
       "Hraješ na nějaký nástroj?|なにか がっき を ひきます か|nanika gakki o hikimasu ka",
       "Trochu hraju na kytaru.|ギター を すこし ひきます|gitā o sukoshi hikimasu",
       "Jakou hudbu posloucháš?|どんな おんがく を ききます か|donna ongaku o kikimasu ka",
@@ -319,6 +332,11 @@ export const COURSE8 = {
       "Neznám text.|かし が わかりません|kashi ga wakarimasen",
     ] },
     { unit: "Kino a seriály", words: [
+      "hlavní hrdina|主人公|しゅじんこう|shujinkō||",
+      "upoutávka|予告編|よこくへん|yokokuhen||",
+      "dabér (hlas postavy)|声優|せいゆう|seiyū||V Japonsku slavná profese",
+      "promítání|上映|じょうえい|jōei||",
+      "klasika, mistrovské dílo|名作|めいさく|meisaku||",
       "scéna|場面|ばめん|bamen||",
       "postavy (příběhu)|登場人物|とうじょうじんぶつ|tōjō jinbutsu||",
       "pokračování|続編|ぞくへん|zokuhen||",
@@ -340,6 +358,7 @@ export const COURSE8 = {
       "dojemný|感動的|かんどうてき|kandōteki||",
       "doporučit|勧める|すすめる|susumeru||",
     ], sents: [
+      "Hlavní hrdina je moc sympatický.|しゅじんこう が とても すてき です|shujinkō ga totemo suteki desu",
       "Viděl/a jsi už ten film?|その えいが を もう みました か|sono eiga o mō mimashita ka",
       "Ještě ne.|まだ です|mada desu",
       "Ten seriál je zajímavý.|この ドラマ は おもしろい です|kono dorama wa omoshiroi desu",
@@ -348,6 +367,11 @@ export const COURSE8 = {
       "Konec byl dojemný.|さいご は かんどうてき でした|saigo wa kandōteki deshita",
     ] },
     { unit: "Supermarket", words: [
+      "akční prodej|特売|とくばい|tokubai||",
+      "poloviční cena|半額|はんがく|hangaku||Večer na hotová jídla",
+      "ochutnávka|試食|ししょく|shishoku||",
+      "vyprodáno|品切れ|しなぎれ|shinagire||",
+      "celkem (k zaplacení)|合計|ごうけい|gōkei||",
       "igelitka od pokladny|レジ袋|レジぶくろ|reji bukuro||Často se platí zvlášť",
       "datum minimální trvanlivosti|賞味期限|しょうみきげん|shōmi kigen||",
       "cenovka|値札|ねふだ|nefuda|🏷️|",
@@ -369,6 +393,8 @@ export const COURSE8 = {
       "hotově|現金で|げんきんで|genkin de||",
       "sáček nepotřebuji|袋はいりません|ふくろはいりません|fukuro wa irimasen||",
     ], sents: [
+      "Večer je sushi za poloviční cenu.|よる は すし が はんがく です|yoru wa sushi ga hangaku desu",
+      "Kolik to dělá celkem?|ごうけい で いくら です か|gōkei de ikura desu ka",
       "Kde je mléko?|ぎゅうにゅう は どこ です か|gyūnyū wa doko desu ka",
       "Kolik to stojí?|これ は いくら です か|kore wa ikura desu ka",
       "Kartou, prosím.|カード で おねがいします|kādo de onegaishimasu",
@@ -377,6 +403,11 @@ export const COURSE8 = {
       "Dnes je výprodej.|きょう は セール です|kyō wa sēru desu",
     ] },
     { unit: "Spojky a příslovce", words: [
+      "ale (hovorově)|けど|けど|kedo||Na konci věty změkčuje: そう だ けど…",
+      "jen, pouze|だけ|だけ|dake||ひとつ だけ = jen jeden",
+      "pořád, celou dobu|ずっと|ずっと|zutto||",
+      "konečně|やっと|やっと|yatto||",
+      "náhodou|たまたま|たまたま|tamatama||",
       "však, ale|しかし|しかし|shikashi||Spisovné",
       "navíc|それに|それに|sore ni||",
       "mimochodem|ところで|ところで|tokorode||",
@@ -398,6 +429,7 @@ export const COURSE8 = {
       "například|例えば|たとえば|tatoeba||",
       "zase, znovu|また|また|mata||また ね = zase ahoj",
     ], sents: [
+      "Jen jeden, prosím.|ひとつ だけ ください|hitotsu dake kudasai",
       "Je zima, takže zůstanu doma.|さむい から、うち に います|samui kara, uchi ni imasu",
       "Bohužel nemám čas.|ざんねんながら じかん が ありません|zannen nagara jikan ga arimasen",
       "Pořád ještě studuješ?|まだ べんきょう して います か|mada benkyō shite imasu ka",
@@ -406,6 +438,11 @@ export const COURSE8 = {
       "Já taky.|わたし も|watashi mo",
     ] },
     { unit: "U moře", words: [
+      "letní prázdniny|夏休み|なつやすみ|natsuyasumi||",
+      "plážový volejbal|ビーチバレー|ビーチバレー|bīchi barē|🏐|",
+      "ledová tříšť se sirupem|かき氷|かきごおり|kakigōri|🍧|",
+      "plážový stánek|海の家|うみのいえ|umi no ie||",
+      "surfování|サーフィン|サーフィン|sāfin|🏄|",
       "maják|灯台|とうだい|tōdai||",
       "molo|桟橋|さんばし|sanbashi||",
       "korál|珊瑚|さんご|sango|🪸|",
@@ -427,6 +464,7 @@ export const COURSE8 = {
       "teplý (voda)|温かい|あたたかい|atatakai||",
       "studený (voda)|冷たい|つめたい|tsumetai||Studené počasí = さむい",
     ], sents: [
+      "V létě jím ledovou tříšť.|なつ に かきごおり を たべます|natsu ni kakigōri o tabemasu",
       "Půjdeme si zaplavat?|およぎ に いきません か|oyogi ni ikimasen ka",
       "Voda je studená!|みず が つめたい!|mizu ga tsumetai!",
       "Nezapomeň opalovací krém.|ひやけどめ を わすれないで|hiyakedome o wasurenaide",
@@ -435,6 +473,11 @@ export const COURSE8 = {
       "Pojedeme lodí na ostrov.|ふね で しま に いきます|fune de shima ni ikimasu",
     ] },
     { unit: "Zahrada a rostliny", words: [
+      "větev|枝|えだ|eda||",
+      "okvětní lístek|花びら|はなびら|hanabira||",
+      "plod|実|み|mi||",
+      "mech|苔|こけ|koke||Japonské zahrady jsou mechem proslulé",
+      "rybníček|池|いけ|ike||",
       "lopata|シャベル|シャベル|shaberu||",
       "skleník|温室|おんしつ|onshitsu||",
       "plot, zídka|塀|へい|hei||",
@@ -456,6 +499,7 @@ export const COURSE8 = {
       "zasadit|植える|うえる|ueru||",
       "uschnout, zvadnout|枯れる|かれる|kareru||",
     ], sents: [
+      "V rybníčku jsou kapři.|いけ に こい が います|ike ni koi ga imasu",
       "Na zahradě je velký strom.|にわ に おおきい き が あります|niwa ni ōkii ki ga arimasu",
       "Sakury kvetou.|さくら が さいて います|sakura ga saite imasu",
       "Zaliješ květiny?|はな に みず を やって くれる?|hana ni mizu o yatte kureru?",
@@ -464,6 +508,12 @@ export const COURSE8 = {
       "Zasadíme semínka.|たね を うえましょう|tane o uemashō",
     ] },
     { unit: "Koníčky II", words: [
+      "čtení (knih)|読書|どくしょ|dokusho|📚|",
+      "origami|折り紙|おりがみ|origami||",
+      "sledování filmů|映画鑑賞|えいがかんしょう|eiga kanshō|🎬|",
+      "kurz vaření|料理教室|りょうりきょうしつ|ryōri kyōshitsu||",
+      "deník|日記|にっき|nikki|📔|",
+      "go (desková hra)|囲碁|いご|igo||",
       "keramika|陶芸|とうげい|tōgei|🏺|",
       "ikebana (aranžování květin)|生け花|いけばな|ikebana|💐|",
       "ruční práce|手芸|しゅげい|shugei||",
@@ -485,6 +535,7 @@ export const COURSE8 = {
       "volný čas|暇な時|ひまなとき|hima na toki||",
       "umím|できます|できます|dekimasu||りょうり が できます",
     ], sents: [
+      "Každý večer si píšu deník.|まいばん にっき を かきます|maiban nikki o kakimasu",
       "Jaký máš koníček?|しゅみ は なん です か|shumi wa nan desu ka",
       "Můj koníček je focení.|しゅみ は しゃしん です|shumi wa shashin desu",
       "Rád/a čtu mangu.|まんが を よむ こと が すき です|manga o yomu koto ga suki desu",

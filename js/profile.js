@@ -70,10 +70,13 @@ export function applyTheme(settings) {
 }
 
 // ---------- body (XP) ----------
+let xpHook = null;
+export const onXp = f => { xpHook = f; };
 export function addXp(lang, n) {
   const xp = store.get('xp', { en: 0, ja: 0 });
   xp[lang] = (xp[lang] || 0) + n;
   store.set('xp', xp);
+  xpHook?.(n);
 }
 const PLANTS = ['Semínko 🌱', 'Klíček 🌿', 'Lísteček 🍃', 'Poupě 🌷', 'Kvítek 🌸', 'Kytička 💐', 'Keřík 🌳', 'Strom 🌲', 'Sakura 🌸✨', 'Mistr 🏯'];
 export function xpLevel(xp) {

@@ -4,11 +4,13 @@ import { speak, canListen, listen, normalize, voicesFor, voicesReady } from './s
 import { renderChat, ICON_SPEAK, translate, assistant } from './chat.js';
 import { store, profiles } from './store.js';
 import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair, online, pushNow } from './sync.js';
-import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
+import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, onXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus } from './lesson.js';
+import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
+import { renderSounds, soundsAct } from './sounds.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 24';
+export const VERSION = '4. 12. – 25';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -59,6 +61,7 @@ const TABS = [
   ['home', 'Přehled', '<path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v10h13V10"/>'],
   ['cards', 'Slovíčka', '<rect x="3.5" y="6" width="13" height="14" rx="2.5"/><path d="M8 3.5h10a2.5 2.5 0 0 1 2.5 2.5v11"/>'],
   ['kana', 'Písmo', '<path d="M5 7h10M10 4v4c0 5-2 9-5 11M8 12c2 3 6 6 11 7M16 10c1 1.5 2.5 3 4 3.5"/>'],
+  ['sounds', 'Výslovnost', '<path d="M4 10v4M8 7v10M12 4v16M16 8v8M20 11v2"/>'],
   ['listen', 'Hry', '<rect x="2.5" y="7" width="19" height="11" rx="5"/><path d="M7.5 10.5v4M5.5 12.5h4"/><circle cx="15.5" cy="11.5" r="1" fill="currentColor"/><circle cx="17.5" cy="13.8" r="1" fill="currentColor"/>'],
   ['chat', 'Rozhovor', '<path d="M20 12a8 8 0 0 1-11.6 7.1L4 20l1-4A8 8 0 1 1 20 12z"/>'],
 ];
@@ -67,12 +70,13 @@ function renderChrome() {
   document.body.dataset.lang = S.lang;
   $('#langSwitch').innerHTML = Object.values(LANGS).map(l =>
     `<button class="${l.code === S.lang ? 'on' : ''}" data-lang="${l.code}">${l.short}</button>`).join('');
-  $('#tabs').innerHTML = TABS.filter(t => t[0] !== 'kana' || S.lang === 'ja').map(([id, name, icon]) =>
+  $('#tabs').innerHTML = TABS.filter(t => (t[0] !== 'kana' || S.lang === 'ja') && (t[0] !== 'sounds' || S.lang === 'en')).map(([id, name, icon]) =>
     `<button class="${S.tab === id ? 'on' : ''}" data-tab="${id}"><svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">${icon}</svg><span>${name}</span></button>`).join('');
 }
 
 function go(tab) {
-  if (tab === 'kana' && S.lang !== 'ja') tab = 'home';
+  if (tab === 'kana' && S.lang !== 'ja') tab = 'sounds';
+  else if (tab === 'sounds' && S.lang !== 'en') tab = 'kana';
   S.tab = tab;
   if (tab !== 'cards') S.sess = null;
   renderChrome();
@@ -84,7 +88,7 @@ function go(tab) {
 function render() {
   view.className = 'view tab-' + S.tab;
   document.body.classList.toggle('focus', S.tab === 'lesson' || S.tab === 'welcome');
-  ({ home: renderHome, cards: renderCards, kana: renderKana, listen: renderListen, chat: () => renderChat(chatCtx()), settings: renderSettings, profile: renderProfile, lesson: renderLesson, welcome: () => { renderWelcome(); bindWelcome(); }, translate: renderTranslate })[S.tab]();
+  ({ home: renderHome, cards: renderCards, kana: renderKana, listen: renderListen, sounds: () => renderSounds(soundsCtx()), garden: renderGarden, chat: () => renderChat(chatCtx()), settings: renderSettings, profile: renderProfile, lesson: renderLesson, welcome: () => { renderWelcome(); bindWelcome(); }, translate: renderTranslate })[S.tab]();
 }
 
 function toast(text) {
@@ -151,6 +155,7 @@ function renderHome() {
         <button class="hero-go ${done ? 'done' : ''}" data-a="lesson">${done ? 'Ještě jednu lekci' : 'Začít lekci'}<small>${S.settings.lessonLen === 'normal' ? '~10 min' : '~5 min'}${focus().length ? ' · ' + esc(focus().join(', ')) : ''}</small></button>
       </div>
     </div>
+    ${gardenCard()}
     ${wodHtml()}
     ${goalHtml()}
     ${done && !newLeft && words.some(w => !data[w.id]) ? `<button class="btn soft wide more-words" data-a="morewords">✨ Chci dnes ještě 5 nových slov</button>` : ''}
@@ -867,6 +872,8 @@ function saveProfile() {
 
 // ---------- události ----------
 const ACTIONS = {
+  gift: () => openGift(),
+  buy: el => gardenBuy(el.dataset.id),
   go: el => go(el.dataset.t),
   start: el => startSession(el.dataset.cat),
   lesson: () => { startLesson(lessonCtx()); go('lesson'); },
@@ -938,6 +945,8 @@ const ACTIONS = {
 };
 
 view.addEventListener('click', e => {
+  const sn = e.target.closest('[data-snd]');
+  if (sn && view.contains(sn)) { e.stopPropagation(); soundsAct(sn.dataset.snd, sn, soundsCtx()); return; }
   const x = e.target.closest('[data-x]');
   if (x && view.contains(x)) { e.stopPropagation(); extraAct(x.dataset.x, x); return; }
   const el = e.target.closest('[data-a]');
@@ -983,4 +992,7 @@ startSync(syncChanged);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
 document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(S.settings); });
+function soundsCtx() { return { view, store, say, xp, markActive, ICON_SPEAK }; }
+initGarden({ store, toast, confetti, view, today, streak, lessonDoneToday });
+onXp(addDrops);
 initExtra({ S, L, LANGS, store, srs, say, sayWord, speak: (t, g) => speak(t, tts(), S.settings.rate, g), wordFace, tipBox, xp, markActive, toast, confetti, ICON_SPEAK, renderListen, avHtml, langStats, streak, pushNow });
