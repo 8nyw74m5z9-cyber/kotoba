@@ -3,6 +3,7 @@ import { store } from './store.js';
 import { today } from './srs.js';
 import { weakList, weakWords } from './weak.js';
 import { TENSES, TENSES_JA } from './tenses.js';
+import { placementCardHtml } from './placement.js';
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const DAY = 864e5, DN = ['Ne', 'Po', 'Út', 'St', 'Čt', 'Pá', 'So'];
@@ -92,6 +93,7 @@ export function renderWeek(view, lang, ctx) {
       ${nWeakW || weakT.length ? `<p>Na co se zaměřit: ${nWeakW ? `<b>${nWeakW}</b> ${nWeakW === 1 ? 'slovo' : nWeakW < 5 ? 'slova' : 'slov'} v sešitu chyb` : ''}${nWeakW && weakT.length ? ' a ' : ''}${weakT.length ? esc(weakT.join(', ')) : ''}.</p>
         <button class="btn soft wide" data-a="weakgo">🎯 Otevřít slabá místa</button>` : '<p class="muted">Žádná výrazná slabá místa – jen tak dál.</p>'}
     </div>
+    ${placementCardHtml(lang)}
     <p class="muted small">Body a nová slova se počítají od verze 47 – starší dny zůstanou prázdné.</p>
   </section>`;
 }

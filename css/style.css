@@ -1132,3 +1132,19 @@ i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10p
 .sh-no { color: #d9534f; text-decoration: underline wavy; text-underline-offset: 4px; }
 .sh-words { line-height: 1.6; }
 .wdiff .wd { margin: 6px 0 2px; font-size: 18px; }
+/* v55 – moje situace, vývoj úrovně */
+.pk-in { width: 100%; box-sizing: border-box; border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; font: inherit; font-size: 16px; background: var(--surface); color: inherit; margin-bottom: 10px; resize: vertical; }
+.pk-list { display: flex; flex-direction: column; gap: 12px; }
+.pk-h { display: flex; gap: 10px; align-items: center; margin-bottom: 8px; }
+.pk details { margin: 6px 0 10px; }
+.pk summary { cursor: pointer; color: var(--accent); font-size: 14px; }
+.pk-words { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.pk-sents { margin: 6px 0; padding-left: 18px; }
+.pk-sents li { margin: 4px 0; }
+.pk-sents small { display: block; color: var(--muted); }
+.ph-chart { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.ph-row { display: grid; grid-template-columns: 64px 1fr 30px 64px; gap: 8px; align-items: center; font-size: 13px; }
+.ph-d { color: var(--muted); }
+.ph-bar { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; }
+.ph-bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
+.ph-row .up { color: #1f9d6b; } .ph-row .down { color: #d9534f; }

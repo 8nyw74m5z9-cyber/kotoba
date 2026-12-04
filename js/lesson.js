@@ -56,6 +56,22 @@ export function startLesson(ctx) {
     prepare();
     return L;
   }
+  // balíček z „Moje situace“: jeho slova a věty (pokrok se ukládá zvlášť – packSrs)
+  if (ctx.pack) {
+    const pk = ctx.pack, ps = store.get('packSrs.' + lang, {}), WRp = T.has('write');
+    const newW = pk.words.filter(w => !ps[w.id]), oldW = pk.words.filter(w => ps[w.id]);
+    newW.forEach(w => steps.push({ type: 'intro', w }));
+    shuffle(oldW).forEach(w => steps.push({ type: 'review', w }));
+    if (WRp) shuffle([...pk.words]).slice(0, short ? 3 : 6).forEach(w => steps.push({ type: 'spell', w }));
+    const cycP = ['build', 'choose', T.has('listen') ? 'hear' : 'choose', WRp ? 'write' : 'build', T.has('speak') ? 'shadow' : 'choose'];
+    if (P.sentMode === 'write') cycP[0] = 'write';
+    pk.sents.forEach((s, i) => steps.push({ type: cycP[i % cycP.length], s }));
+    L_known = knownTokens(lang, [...words.filter(w => data[w.id]), ...pk.words]);
+    steps.unshift({ type: 'coach' });
+    L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
+    prepare();
+    return L;
+  }
   // ⚡ 5 minut: rychlá opakovací dávka – 5 slovíček k opakování, 3 věty (poslech, výběr, skládání/psaní), žádná nová látka
   if (ctx.quick) {
     const learnedQ = words.filter(w => data[w.id]);
@@ -424,6 +440,7 @@ function drawPad(cv) {
   cv.onpointermove = e => { if (!on) return; const p = pt(e); g.beginPath(); g.moveTo(...last); g.lineTo(...p); g.stroke(); last = p; };
   cv.onpointerup = cv.onpointercancel = () => { on = false; };
 }
+const SK = () => (L?.ctx.pack ? 'packSrs.' : 'srs.') + L.ctx.lang;
 function award(n) { L.xp += n; addXp(L.ctx.lang, n); }
 
 function feedback(ok) {
@@ -630,18 +647,18 @@ function bind() {
     if (a === 'says') return say(st.s.t);
     if (a === 'flip') { L.flipped = true; if (st.type === 'phr' && L.ctx.settings.autoSpeak) say(st.p.t); return renderLesson(); }
     if (a === 'rev') {
-      const g = +el.dataset.g, data = store.get('srs.' + lang, {});
+      const g = +el.dataset.g, data = store.get(SK(), {});
       if (!g) L.miss.push(st.w);
       data[st.w.id] = schedule(data[st.w.id], g);
-      store.set('srs.' + lang, data);
+      store.set(SK(), data);
       award(g ? 2 : 1);
       L.i++; L.spoken = false; prepare(); return renderLesson();
     }
     if (a === 'learn') {
-      const data = store.get('srs.' + lang, {});
+      const data = store.get(SK(), {});
       if (!data[st.w.id]) {
         data[st.w.id] = schedule(null, 2);
-        store.set('srs.' + lang, data);
+        store.set(SK(), data);
         store.set('new.' + lang, { day: today(), n: newToday(lang) + 1 });
         logHist(lang, 'nw');
       }
@@ -681,7 +698,7 @@ function bind() {
       L.wdiff = null;
       L.typed = val; feedback(r.ok);
       if (r.typo) { L.typo = true; L.msg = 'Uznávám – jen drobný překlep. Podívej se na přesný tvar.'; }
-      if (!sent && !r.ok) { const data = store.get('srs.' + lang, {}); data[w.id] = schedule(data[w.id], 0); store.set('srs.' + lang, data); }
+      if (!sent && !r.ok) { const data = store.get(SK(), {}); data[w.id] = schedule(data[w.id], 0); store.set(SK(), data); }
       if (sent) say(st.s.t); else sayWord(w);
       return renderLesson();
     }
@@ -689,7 +706,7 @@ function bind() {
     if (a === 'dclear') { const cv = L.ctx.view.querySelector('#wCanvas'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); return; }
     if (a === 'dshow') { st.shown = true; L.ctx.view.querySelector('#wGhost')?.classList.remove('hid'); const b = el; b.outerHTML = `<button class="btn primary wide" data-l="dnext">${(st.ci || 0) + 1 < [...st.w.t].length ? 'Další znak ➜' : 'Hotovo ➜'}</button>`; bind(); return; }
     if (a === 'dnext') { st.ci = (st.ci || 0) + 1; st.shown = st.peek = false; if (st.ci >= [...st.w.t].length) sayWord(st.w); return renderLesson(); }
-    if (a === 'dgrade') { const ok = el.dataset.v === '1'; feedback(ok); if (KJ.test(st.w.t) || st.weak) noteWeak(lang, 'kanji', st.w.id, ok && !st.used); if (ok && st.used) L.msg = 'Dobře – příště to zkus bez předlohy.'; if (!ok) { const data = store.get('srs.' + lang, {}); data[st.w.id] = schedule(data[st.w.id], 0); store.set('srs.' + lang, data); } return renderLesson(); }
+    if (a === 'dgrade') { const ok = el.dataset.v === '1'; feedback(ok); if (KJ.test(st.w.t) || st.weak) noteWeak(lang, 'kanji', st.w.id, ok && !st.used); if (ok && st.used) L.msg = 'Dobře – příště to zkus bez předlohy.'; if (!ok) { const data = store.get(SK(), {}); data[st.w.id] = schedule(data[st.w.id], 0); store.set(SK(), data); } return renderLesson(); }
     if (a === 'kpick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); noteWeak(lang, 'kanji', st.w.id, el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'pick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'ch') { L.pickedK = +el.dataset.k; feedback(st.opts[L.pickedK] === st.s); if (st.type === 'choose') say(st.s.t); return renderLesson(); }

@@ -1,5 +1,6 @@
 ﻿// Konverzace s AI asistentem (Claude) – psaním i hlasem. Volá Anthropic API přímo z telefonu s vlastním klíčem.
 import { SCENARIOS, ROLEPLAYS } from './data.js';
+import { packRole } from './packs.js';
 import { prog } from './program.js';
 import { store as gstore } from './store.js';
 import { listen, canListen } from './speech.js';
@@ -20,7 +21,7 @@ export function assistant(settings, lang) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
 const LEVEL_EN = { A1: 'a beginner (around A1)', A2: 'an elementary learner (around A2)', B1: 'an intermediate learner (around B1)', B2: 'an upper-intermediate learner (around B2)' };
-const findSc = id => ROLEPLAYS.find(s => s.id === id) || SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
+const findSc = id => ROLEPLAYS.find(s => s.id === id) || packRole(id) || SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
 function systemPrompt(lang, state, who) {
   const sc = state.scenario === 'custom'
     ? { name: state.topic || 'Free conversation', desc: 'topic chosen by the learner' }

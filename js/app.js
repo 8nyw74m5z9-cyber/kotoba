@@ -14,14 +14,15 @@ import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice, focusTense } from './practice.js';
 import { weakList, weakWords, weakSentences } from './weak.js';
 import { renderWeek, weekCardHtml, setWeekGoal } from './week.js';
-import { renderPlacement } from './placement.js';
+import { renderPacks } from './packs.js';
+import { renderPlacement, placementDue } from './placement.js';
 import { explainHTML, basicsList } from './grammarinfo.js';
 import { verbBox } from './verbs.js';
 import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 54';
+export const VERSION = '4. 12. – 55';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'normal', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -181,6 +182,7 @@ function renderHome() {
     <button class="prog-card" data-a="go" data-t="program"><span class="pc-lv">${prog(S.lang).level}</span><span><b>Můj program</b><small>${focus().length ? 'Situace: ' + esc(focus().slice(0, 3).join(', ')) + (focus().length > 3 ? '…' : '') : 'Úroveň, co cvičit, situace (hotel, město…)'}</small></span><span class="chev">›</span></button>
     <button class="prog-card quick-card" data-a="quick"><span class="pc-lv">⚡</span><span><b>5 minut opakování</b><small>Jen to, co už umíš: 5 slovíček a 3 věty – do tramvaje i do fronty</small></span><span class="chev">›</span></button>
     ${weekCardHtml(S.lang)}
+    ${placementDue(S.lang, Object.keys(srs()).length) ? `<button class="prog-card" data-a="go" data-t="placement"><span class="pc-lv">📝</span><span><b>Čas na test úrovně</b><small>Uplynul měsíc – zjisti, jak ses posunul/a</small></span><span class="chev">›</span></button>` : ''}
     <div class="course-strip-head"><b>Lekce kurzu</b><button class="link" data-a="allunits">Všechny lekce ›</button></div>
     <div class="course-strip">${cats.slice(Math.max(0, curI - 1), curI + 6).map(c => { const i = cats.indexOf(c), p = Math.round(unitPct(c) * 100), ws = words.filter(w => w.cat === c);
       return `<button class="cs ${i === curI ? 'cur' : p >= 100 ? 'full' : ''}" data-a="lesson" data-cat="${esc(c)}"><span class="cs-ic">${esc(ws.find(w => w.pic)?.pic || '★')}</span><b>${i + 1}. ${esc(c)}</b><span class="bar"><i style="width:${p}%"></i></span><small>${i === curI ? 'Tady jsi · ' : ''}${p} %</small></button>`; }).join('')}</div>
@@ -270,7 +272,7 @@ const fold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const focus = () => store.get('focus.' + S.lang, []);
 
 // Učivo = Slovíčka | Gramatika (Robert: gramatiku do spodní lišty, společný název)
-const subSeg = () => `<div class="seg learn-seg">${[['words', 'Slovíčka'], ['gram', 'Gramatika'], ['weak', 'Slabá místa']].map(([v, n]) => `<button class="${(S.cardsSub || 'words') === v ? 'on' : ''}" data-a="csub" data-v="${v}">${n}</button>`).join('')}</div>`;
+const subSeg = () => `<div class="seg learn-seg">${[['words', 'Slovíčka'], ['gram', 'Gramatika'], ['weak', 'Slabá místa'], ['pack', 'Situace']].map(([v, n]) => `<button class="${(S.cardsSub || 'words') === v ? 'on' : ''}" data-a="csub" data-v="${v}">${n}</button>`).join('')}</div>`;
 function renderGrammarPage() {
   const g = renderGram();
   view.innerHTML = `<section class="page">
@@ -317,6 +319,7 @@ function renderCards() {
   const s = S.sess;
   if (!s && S.cardsSub === 'gram') return renderGrammarPage();
   if (!s && S.cardsSub === 'weak') return renderWeakPage();
+  if (!s && S.cardsSub === 'pack') return renderPacks(view, S.lang, { settings: S.settings, subSeg, toast, say, go, isHere: () => S.tab === 'cards' && S.cardsSub === 'pack', startPack: p => { startLesson({ ...lessonCtx(), pack: p }); go('lesson'); } });
   if (!s) {
     const data = srs();
     view.innerHTML = `<section class="page">

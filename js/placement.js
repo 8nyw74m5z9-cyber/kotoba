@@ -5,6 +5,32 @@ import { LANGS, CATS, SENTENCES } from './data.js';
 import { LEVELS, prog, saveProg } from './program.js';
 import { TENSES_JA } from './tenses.js';
 import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
+import { store } from './store.js';
+
+// historie testů: vývoj úrovně v čase (placeHist.<lang>)
+const DAY = 864e5;
+export const placeHist = lang => store.get('placeHist.' + lang, []);
+const fmtD = t => { const d = new Date(t); return `${d.getDate()}. ${d.getMonth() + 1}.${d.getFullYear() !== new Date().getFullYear() ? ' ' + d.getFullYear() : ''}`; };
+const codeOf = l => l < 0 ? 'A0' : BANDS[l];
+export function histHtml(lang, n = 8) {
+  const h = placeHist(lang).slice(-n);
+  if (!h.length) return '';
+  const max = lang === 'ja' ? 4 : 5;
+  return `<div class="ph-chart" role="img" aria-label="Vývoj úrovně podle testů">${h.map((x, i) => {
+    const prev = h[i - 1], d = prev ? x.lvl - prev.lvl : 0;
+    return `<div class="ph-row"><span class="ph-d">${fmtD(x.d)}</span><span class="ph-bar"><i style="width:${Math.round((x.lvl + 1) / max * 100)}%"></i></span><b>${codeOf(x.lvl)}</b><small class="${d > 0 ? 'up' : d < 0 ? 'down' : ''}">${d > 0 ? '▲' : d < 0 ? '▼' : ''} ${x.score} %</small></div>`; }).join('')}</div>`;
+}
+// karta s připomínkou – po 30 dnech od posledního testu (nebo když test ještě nebyl a už se něco naučil)
+export function placementDue(lang, learned) {
+  const h = placeHist(lang), last = h[h.length - 1];
+  return last ? Date.now() - last.d > 30 * DAY : learned >= 40;
+}
+export function placementCardHtml(lang) {
+  const h = placeHist(lang), last = h[h.length - 1];
+  return `<div class="card ph-card"><h3>Vývoj úrovně</h3>
+    ${last ? histHtml(lang) + `<p class="muted small">Naposledy ${fmtD(last.d)} (${Math.round((Date.now() - last.d) / DAY)} dní zpět). Test si zopakuj jednou za měsíc – uvidíš posun.</p>` : '<p class="muted small">Zatím žádný test. Udělej si ho teď a za měsíc znovu – graf ukáže, jak se zlepšuješ.</p>'}
+    <button class="btn soft wide" data-a="go" data-t="placement">📝 ${last ? 'Zopakovat test úrovně' : 'Udělat test úrovně'}</button></div>`;
+}
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const shuffle = a => { for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
@@ -132,6 +158,14 @@ function levelOf() {
 
 function renderResult(view, lang, ctx) {
   const { per, sk, pct, lvl } = levelOf();
+  const hist = placeHist(lang), prevT = hist[hist.length - 1];
+  if (!T.saved) { // uložit výsledek do historie (jen celý test)
+    T.saved = true;
+    const score = Math.round(T.res.filter(Boolean).length / T.qs.length * 100);
+    hist.push({ d: Date.now(), lvl, score, per: Object.fromEntries(Object.keys(per).map(c => [c, Math.round(pct(c) * 100)])), sk: Object.fromEntries(Object.entries(sk).map(([k, [o, b]]) => [k, Math.round(o / (o + b) * 100)])) });
+    store.set('placeHist.' + lang, hist.slice(-24));
+    T.prev = prevT || null;
+  }
   const code = lvl < 0 ? 'A0' : BANDS[lvl], set = LEVELS[Math.max(0, Math.min(3, lvl))], cur = prog(lang).level;
   const name = lvl < 0 ? 'Úplný začátečník' : lvl === 4 ? 'Velmi pokročilý' : set.name;
   const skills = Object.entries(sk).map(([k, [o, b]]) => [k, o / (o + b)]).sort((a, b) => b[1] - a[1]);
@@ -140,6 +174,8 @@ function renderResult(view, lang, ctx) {
   view.innerHTML = `<section class="page placement">
     <div class="center-text"><div class="big-emoji">📝</div><p class="eyebrow">Výsledek testu</p><h1>Tvoje úroveň: ${code}</h1>
     <p class="muted">${esc(name)}${lvl >= 0 && lvl < 4 ? ' – ' + esc(set.desc) : lvl === 4 ? ' – zvládáš i složité konstrukce a náročné texty.' : ' – začneme úplně od začátku.'}</p></div>
+    ${T.prev ? `<div class="card"><p>Oproti testu z ${fmtD(T.prev.d)}: <b>${codeOf(T.prev.lvl)} → ${codeOf(lvl)}</b> ${lvl > T.prev.lvl ? '▲ posun nahoru, výborně!' : lvl < T.prev.lvl ? '▼ tentokrát hůř – nevadí, záleží na otázkách.' : '– stejná úroveň'}; celkově ${T.prev.score} % → ${placeHist(lang).slice(-1)[0].score} %.</p></div>` : ''}
+    ${placeHist(lang).length > 1 ? `<h3 class="section">Vývoj úrovně</h3>${histHtml(lang)}` : ''}
     <h3 class="section">Podle pásem</h3>
     <div class="list">${BANDS.filter(c => per[c]).map(c => { const [o, b] = per[c]; return `<div class="row static wrow"><span class="dmain"><b>${c}</b><small>${o} z ${o + b} správně</small>${bar(pct(c))}</span><span class="chev">${pct(c) >= 0.6 ? '✓' : ''}</span></div>`; }).join('')}</div>
     <h3 class="section">Podle dovedností</h3>
