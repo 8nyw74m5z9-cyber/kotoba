@@ -21,15 +21,17 @@ export const TRAIN = [
 
 export const SITUATIONS = [
   ['🏨', 'Hotel a ubytování', ['Ubytování', 'Reklamace a služby', 'Telefonování']],
-  ['🏙️', 'Město a cesta', ['Město a cestování', 'Město II', 'Směr a cesta', 'Doprava a auto', 'Cedule a nápisy']],
+  ['🏙️', 'Město a cesta', ['Město a cestování', 'Město II', 'Směr a cesta', 'Doprava a auto', 'Cedule a nápisy', 'Na policii', 'Autoservis a benzínka']],
   ['🍽️', 'Restaurace a kavárna', ['V restauraci', 'Jídlo venku', 'Kavárna a pekárna', 'Chutě a jídlo']],
-  ['✈️', 'Cestování', ['Cestování II', 'Na letišti', 'Na nádraží', 'Půjčovna auta', 'U moře', 'Hory a výlety']],
-  ['🛍️', 'Nakupování', ['Oblečení a nakupování', 'Supermarket', 'Nakupování online', 'Peníze a banka']],
-  ['🩺', 'U lékaře', ['Tělo a zdraví', 'U lékaře II', 'Lékárna', 'Nouzové situace']],
+  ['✈️', 'Cestování', ['Cestování II', 'Na letišti', 'Na nádraží', 'Půjčovna auta', 'U moře', 'Hory a výlety', 'Na hranicích', 'Muzeum a prohlídky']],
+  ['🛍️', 'Nakupování', ['Oblečení a nakupování', 'Supermarket', 'Nakupování online', 'Peníze a banka', 'Na trhu']],
+  ['🩺', 'U lékaře', ['Tělo a zdraví', 'U lékaře II', 'Lékárna', 'Nouzové situace', 'U zubaře']],
   ['💼', 'Práce a kancelář', ['Práce a škola', 'Práce II', 'V kanceláři', 'Povolání II', 'Domluva schůzky']],
   ['🤝', 'Seznámení a small talk', ['Představení se', 'Small talk', 'Vztahy', 'Názory', 'Rande a láska']],
   ['🏛️', 'Úřady a telefon', ['Na úřadě a na poště', 'Telefon a internet', 'Telefonování']],
   ['🏠', 'Bydlení a domácnost', ['Dům', 'Bydlení', 'Domácnost', 'Stěhování']],
+  ['🐾', 'Mazlíčci', ['Domácí mazlíčci', 'U veterináře']],
+  ['🎭', 'Volný čas a kultura', ['Kino a seriály', 'Kultura a umění', 'Muzeum a prohlídky', 'Koupaliště a lázně']],
 ];
 
 const DEF = { level: 'A1', train: ['words', 'build', 'listen', 'speak'] };
