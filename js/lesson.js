@@ -6,6 +6,8 @@ import { store } from './store.js';
 import { addXp } from './profile.js';
 import { prog, startIdx, catIdx } from './program.js';
 import { ICON_SPEAK } from './chat.js';
+import { verbBox } from './verbs.js';
+import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 
 const PRAISE = ['Skvělé!', 'Jde ti to!', 'Výborně!', 'Paráda!', 'Krásně!', 'Super!', 'Přesně tak!', 'Tak se to dělá!'];
 const PRAISE_JA = ['すごい！ (sugoi – úžasné)', 'いいね！ (ii ne – dobře!)', 'じょうず！ (džózu – šikula!)'];
@@ -71,6 +73,9 @@ export function startLesson(ctx) {
   });
   fresh.forEach(w => started.add(w.cat));
   if (tW) shuffle([...fresh, ...shuffle(learned.filter(inTheme))].filter(w => w.pic).slice(0, short ? 3 : 5)).forEach(w => steps.push({ type: 'pic', w }));
+  // psaní slovíček – nejdřív dnešní nová, jinak už naučená z tématu
+  const WR = T.has('write');
+  if (WR) shuffle(fresh.length ? [...fresh] : learned.filter(inTheme)).slice(0, short ? 2 : 3).forEach(w => steps.push({ type: 'spell', w }));
 
   // věty jen takové, jejichž slova už znám (naučená + dnešní nová + nižší úrovně); jinak by skládání bylo hádání
   const known = knownTokens(lang, [...learned, ...fresh, ...assumed]);
@@ -89,6 +94,8 @@ export function startLesson(ctx) {
     ...(B ? ['choose', ...(tW ? [] : ['choose'])] : []), ...(T.has('listen') ? ['hear', ...(tW ? [] : ['hear'])] : []), ...(T.has('speak') ? ['shadow', ...(tW ? [] : ['shadow'])] : [])];
   if (!B && !T.has('listen') && !T.has('speak')) kinds.length = 0;
   kinds.slice(0, sents.length).forEach((type, k) => steps.push({ type, s: sents[k], rev: dueS.includes(sents[k]) }));
+  // psaní vět – kratší věty, které ještě v lekci nebyly
+  if (WR) { const usedS = new Set(sents.slice(0, kinds.length)); [...dueS.filter(s => !usedS.has(s)), ...rest.filter(s => !usedS.has(s) && s.tokens.length <= 8)].slice(0, tW ? (short ? 1 : 2) : (short ? 3 : 5)).forEach(s => steps.push({ type: 'write', s, rev: dueS.includes(s) })); }
 
   if (steps.length) steps.unshift({ type: 'coach' });
   L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
@@ -225,12 +232,13 @@ function coachBubble(html, ctx) {
 function coachIntro() {
   const S = L.steps, n = t => S.filter(s => s.type === t).length;
   const fresh = S.filter(s => s.type === 'intro').map(s => s.w), cats = [...new Set(fresh.map(w => w.cat))];
-  const sents = S.filter(s => ['build', 'choose', 'hear', 'shadow'].includes(s.type)).length;
+  const sents = S.filter(s => ['build', 'choose', 'hear', 'shadow', 'write'].includes(s.type)).length;
   const parts = [];
   if (n('review')) parts.push(`zopakujeme <b>${n('review')}</b> ${n('review') === 1 ? 'slovíčko' : n('review') < 5 ? 'slovíčka' : 'slovíček'}`);
   if (fresh.length) parts.push(`naučíš se <b>${fresh.length}</b> ${fresh.length < 5 ? 'nová slova' : 'nových slov'}${cats.length ? ` z lekce <b>${esc(cats.join(', '))}</b>` : ''}`);
   const rv = S.filter(s => s.rev).length;
   if (rv) parts.push(`vrátíme se k <b>${rv}</b> ${rv === 1 ? 'větě' : 'větám'} z minula`);
+  if (n('spell')) parts.push(`napíšeš <b>${n('spell')}</b> ${n('spell') === 1 ? 'slovíčko' : n('spell') < 5 ? 'slovíčka' : 'slovíček'} na klávesnici`);
   if (sents) parts.push(`procvičíš <b>${sents}</b> ${sents < 5 ? 'věty' : 'vět'} – jen ze slov, která už znáš`);
   const tip = !sents && fresh.length ? 'Věty přijdou, až budeš mít pár slov. Teď si hlavně poslechni výslovnost a zkus slova říct nahlas.'
     : 'Když si nebudeš jistý/á, ťukni na 💡 – ukážu ti, co které slovo znamená.';
@@ -262,7 +270,7 @@ function prepare() {
   const st = L.steps[L.i];
   if (!st) return;
   const lang = L.ctx.lang, words = LANGS[lang].words;
-  L.answered = false; L.ok = null; L.flipped = false; L.built = []; L.msg = ''; L.listening = false;
+  L.answered = false; L.ok = null; L.flipped = false; L.built = []; L.msg = ''; L.listening = false; L.typed = ''; L.draft = ''; L.typo = false;
   if (st.type === 'pic') {
     st.opts = shuffle([st.w, ...shuffle(words.filter(x => x.pic && x.id !== st.w.id && x.pic !== st.w.pic && x.cz !== st.w.cz)).slice(0, 3)]);
   }
@@ -282,7 +290,7 @@ function award(n) { L.xp += n; addXp(L.ctx.lang, n); }
 function feedback(ok) {
   L.answered = true; L.ok = ok;
   const cur = L.steps[L.i]; if (cur?.w) L.ctx.noteAnswer?.(cur.w.id, ok);
-  if (cur?.s && ['build', 'choose', 'hear'].includes(cur.type)) noteSent(cur.s, ok && !cur.hint);
+  if (cur?.s && ['build', 'choose', 'hear', 'write'].includes(cur.type)) noteSent(cur.s, ok && !cur.hint);
   if (ok) { L.right++; award(3); L.msg = L.ctx.lang === 'ja' && Math.random() < 0.35 ? pick(PRAISE_JA) : pick(PRAISE); }
   else { award(1); L.msg = pick(COMFORT); if (cur?.w) L.miss.push(cur.w); if (cur?.s) L.missS.push(cur.s); }
 }
@@ -299,6 +307,10 @@ const sentText = s => s.t;
 function sentFace(s, lang, romaji) {
   return `<div class="sent">${esc(s.t)}</div>${lang === 'ja' && romaji ? `<div class="ro">${esc(s.ro)}</div>` : ''}`;
 }
+
+// co se má napsat: věta, nebo slovo (anglicky bez „to“, japonsky v kaně)
+function typedTarget(st, lang) { return st.type === 'write' ? st.s.t : lang === 'ja' ? (st.w.kana || st.w.t).replace(/ /g, '') : st.w.t.replace(/^to /, ''); }
+const hintText = t => t;
 
 export function renderLesson() {
   const { view, lang, settings, wordFace, tipBox, sayWord, say } = L.ctx;
@@ -317,7 +329,7 @@ export function renderLesson() {
     body = `<p class="lesson-kind">Vzpomeneš si?</p>
       <div class="flash lesson-card ${L.flipped ? 'flipped' : ''}">
         <div class="pic">${st.w.pic}</div>${wordFace(st.w, true)}
-        ${L.flipped ? `<div class="divider"></div><div class="answer">${esc(st.w.cz)}</div>${tipBox(st.w)}` : ''}
+        ${L.flipped ? `<div class="divider"></div><div class="answer">${esc(st.w.cz)}</div>${tipBox(st.w)}${verbBox(st.w, lang)}` : ''}
         <button class="icon-btn" data-l="sayw" aria-label="Přehrát">${ICON_SPEAK}</button>
       </div>
       ${L.flipped ? `<div class="two"><button class="btn soft" data-l="rev" data-g="0">Ještě nevím 🤔</button><button class="btn primary" data-l="rev" data-g="2">Vím 😊</button></div>`
@@ -338,7 +350,7 @@ export function renderLesson() {
         <div class="pic">${st.w.pic}</div>${wordFace(st.w, true)}
         <div class="divider"></div><div class="answer">${esc(st.w.cz)}</div>${tipBox(st.w)}
         <button class="icon-btn" data-l="sayw" aria-label="Přehrát">${ICON_SPEAK}</button>
-      </div>
+      </div>${verbBox(st.w, lang)}
       <button class="btn primary wide" data-l="learn">Zapamatuji si ho</button>`;
   } else if (st.type === 'gram') {
     body = `<p class="lesson-kind">Nová lekce 📘</p>
@@ -369,6 +381,18 @@ export function renderLesson() {
         : `<div class="pool">${st.pool.map(p => `<button class="tok ${used.has(p.k) ? 'used' : ''}" data-l="bld" data-k="${p.k}">${esc(p.t)}${st.hint ? `<small>${esc(glossOf(p.t, lang).cz || '')}</small>` : ''}</button>`).join('')}</div>
            ${st.hint >= 1 ? coachBubble(`<p class="small">${st.hint === 1 ? 'Pod slovy máš jejich význam. Začni slovem, které odpovídá začátku české věty.' : (L.ctx.coach?.g === 'm' ? 'Dal' : 'Dala') + ' jsem ti další slovo na správné místo.'}${lang === 'ja' ? ' V japonštině jde sloveso až na konec.' : ''}</p>`, L.ctx) : ''}
            <div class="two"><button class="btn soft" data-l="hint">💡 Nápověda</button><button class="btn primary" data-l="check" ${L.built.length ? '' : 'disabled'}>Zkontrolovat</button></div>`}`;
+  } else if (st.type === 'spell' || st.type === 'write') {
+    const sent = st.type === 'write', tgt = typedTarget(st, lang);
+    const hintTxt = !st.hint ? '' : sent ? st.s.tokens.slice(0, st.hint).join(' ') + ' …' : [...tgt].slice(0, st.hint).join('') + ' …';
+    body = `<p class="lesson-kind">${sent ? (st.rev ? 'Věta z minula – napiš ji 🔁' : 'Napiš větu ✍️') : 'Napiš slovíčko ✍️'}</p>
+      <div class="quiz-card">${!sent && st.w.pic ? `<div class="pic">${st.w.pic}</div>` : ''}<p class="cz-sent">${esc(sent ? st.s.cz : st.w.cz)}</p></div>
+      ${L.answered ? `${L.typed ? `<div class="typed ${L.ok ? 'ok' : 'no'}"><small>Napsal/a jsi</small>${esc(L.typed)}</div>` : ''}
+        <div class="solution">${sent ? sentFace(st.s, lang, settings.romaji) : wordFace(st.w, true)}</div>${fb}
+        ${sent ? coachBubble(`<p class="small">Rozbor věty:</p>${glossHtml(st.s.tokens, lang)}${sentNote(st.s, lang)}`, L.ctx) : tipBox(st.w) + verbBox(st.w, lang, true)}${next}`
+      : `<input id="wIn" class="type-in" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="${lang === 'ja' ? 'ja' : 'en'}" placeholder="${esc(typePlaceholder(lang, sent))}">
+        ${hintTxt ? `<p class="muted center-text">Začíná: <b>${esc(hintText(hintTxt))}</b></p>` : ''}
+        <div class="two"><button class="btn soft" data-l="whint">💡 Nápověda</button><button class="btn primary" data-l="wcheck">Zkontrolovat</button></div>
+        <button class="btn ghost small wide" data-l="wskip">Nevím – ukaž mi to</button>`}`;
   } else if (st.type === 'choose') {
     body = `<p class="lesson-kind">Jak se to řekne?</p>
       <div class="quiz-card"><p class="cz-sent">${esc(st.s.cz)}</p></div>
@@ -387,6 +411,7 @@ export function renderLesson() {
   }
   view.innerHTML = `<section class="page lesson">${head}${body}</section>`;
   bind();
+  bindTyping();
   if (!L.spoken) {
     L.spoken = true;
     if ((st.type === 'intro' || st.type === 'review') && settings.autoSpeak) sayWord(st.w);
@@ -470,6 +495,19 @@ function bind() {
       return;
     }
     if (L.answered) return;
+    if (a === 'whint') { st.hint = (st.hint || 0) + 1; L.hints++; return renderLesson(); }
+    if (a === 'wcheck' || a === 'wskip') {
+      const val = a === 'wskip' ? '' : (L.ctx.view.querySelector('#wIn')?.value || '').trim();
+      if (a === 'wcheck' && !val) return;
+      const sent = st.type === 'write', w = st.w;
+      const answers = sent ? [st.s.t, st.s.tokens.join('')] : lang === 'ja' ? [w.kana, w.t] : enAnswers(w);
+      const r = a === 'wskip' ? { ok: false } : checkTyped(val, answers, lang, { ro: sent ? st.s.ro : w.ro });
+      L.typed = val; feedback(r.ok);
+      if (r.typo) { L.typo = true; L.msg = 'Uznávám – jen drobný překlep. Podívej se na přesný tvar.'; }
+      if (!sent && !r.ok) { const data = store.get('srs.' + lang, {}); data[w.id] = schedule(data[w.id], 0); store.set('srs.' + lang, data); }
+      if (sent) say(st.s.t); else sayWord(w);
+      return renderLesson();
+    }
     if (a === 'pick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'ch') { L.pickedK = +el.dataset.k; feedback(st.opts[L.pickedK] === st.s); if (st.type === 'choose') say(st.s.t); return renderLesson(); }
     if (a === 'bld') { const p = st.pool.find(x => x.k === +el.dataset.k); if (!L.built.includes(p)) L.built.push(p); return renderLesson(); }
@@ -494,4 +532,12 @@ function bind() {
 }
 
 export function lessonActive() { return !!L; }
+// psací pole: zachovat rozepsaný text, Enter = zkontrolovat
+function bindTyping() {
+  const inp = L?.ctx.view.querySelector('#wIn'); if (!inp) return;
+  inp.value = L.draft || '';
+  inp.oninput = () => { L.draft = inp.value; };
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); L.ctx.view.querySelector('[data-l="wcheck"]')?.click(); } };
+  setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch { } }, 60);
+}
 export { knownTokens, coverage, PART, glossHtml, tnorm, FREE_SET };

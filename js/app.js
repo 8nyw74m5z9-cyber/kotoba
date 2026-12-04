@@ -11,10 +11,12 @@ import { renderSounds, soundsAct } from './sounds.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
 import { explainHTML, basicsList } from './grammarinfo.js';
+import { verbBox } from './verbs.js';
+import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 44';
+export const VERSION = '4. 12. – 45';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -214,8 +216,9 @@ function buildQueue(cat) {
   const data = srs();
   const pool = L().words.filter(w => !cat || w.cat === cat);
   const due = shuffle(pool.filter(w => isDue(data[w.id])));
-  const left = Math.max(0, S.settings.newPerDay - newToday());
-  const fresh = pool.filter(w => !data[w.id]).slice(0, left);
+  // denní cíl je výzva, ne strop – po jeho splnění přinese každé kolo dalších 10 nových slov
+  const left = S.settings.newPerDay - newToday();
+  const fresh = pool.filter(w => !data[w.id]).slice(0, left > 0 ? left : 10);
   return [...due, ...fresh].map(w => w.id);
 }
 
@@ -278,6 +281,8 @@ function renderCards() {
     const data = srs();
     view.innerHTML = `<section class="page">
       <p class="eyebrow">Učivo</p><h1>Slovíčka</h1>${subSeg()}
+      <div class="seg card-mode">${[['flip', '🃏 Kartičky'], ['write', '✍️ Psaní']].map(([v, n]) => `<button class="${cardMode() === v ? 'on' : ''}" data-a="cmode" data-v="${v}">${n}</button>`).join('')}</div>
+      <p class="muted small">${cardMode() === 'write' ? 'Uvidíš česky a slovo napíšeš na klávesnici. U sloves ukážu časování a proč se tak tvoří.' : 'Kartičky si otáčíš a hodnotíš sám/sama.'} Kol můžeš udělat, kolik chceš – po splnění denního cíle přinese každé kolo 10 nových slov.</p>
       <div class="two tools"><button class="btn soft" data-a="go" data-t="translate">🔁 Překladač vět</button><button class="btn soft" data-a="dictgo">🔎 Slovník</button></div>
       <div class="list">
         <button class="row" data-a="start" data-cat=""><span><b>Všechny okruhy</b><small>${buildQueue('').length} karet připraveno</small></span><span class="chev">›</span></button>
@@ -309,15 +314,17 @@ function renderCards() {
     if (s.total && !s.cheered) { s.cheered = true; setTimeout(confetti, 50); }
     view.innerHTML = `<section class="page center">
       <p class="eyebrow">Hotovo</p><h1>${s.total ? 'Výborně.' : 'Pro dnešek nic dalšího.'}</h1>
-      <p class="muted">${s.total ? `Hotovo: ${s.total} karet${s.again ? `, ${s.again}× bylo potřeba zopakovat` : ''}.` : 'Všechna slova jsou naplánovaná na později. Můžeš zvýšit denní limit nových slov v Nastavení.'}</p>
-      <button class="btn primary wide" data-a="go" data-t="home">Zpět na přehled</button></section>`;
+      <p class="muted">${s.total ? `Hotovo: ${s.total} karet${s.again ? `, ${s.again}× bylo potřeba zopakovat` : ''}.` : 'Všechna slova z tohohle okruhu už znáš a žádné teď není na řadě k opakování.'}</p>
+      ${buildQueue(s.cat).length ? `<button class="btn primary wide" data-a="start" data-cat="${esc(s.cat || '')}">Ještě jedno kolo ➜</button>` : ''}
+      <button class="btn soft wide" data-a="go" data-t="home">Zpět na přehled</button></section>`;
     return;
   }
   const w = L().words.find(x => x.id === s.queue[0]);
+  if (cardMode() === 'write') return renderWriteCard(w, s);
   const st = srs()[w.id];
   const fw = s.dir === 'fw';
   const front = `<div class="pic">${w.pic || ''}</div>` + (fw ? wordFace(w, true) : `<div class="word cz">${esc(w.cz)}</div>`);
-  const back = (fw ? `<div class="answer">${esc(w.cz)}</div>` : `<div class="answer">${wordFace(w, true)}</div>`) + tipBox(w);
+  const back = (fw ? `<div class="answer">${esc(w.cz)}</div>` : `<div class="answer">${wordFace(w, true)}</div>`) + tipBox(w) + verbBox(w, S.lang);
   const pct = Math.round(s.done / Math.max(1, s.done + s.queue.length) * 100);
   view.innerHTML = `<section class="page study">
     <div class="progress"><i style="width:${pct}%"></i></div>
@@ -336,8 +343,41 @@ function renderCards() {
   if (fw && !s.flipped && S.settings.autoSpeak) sayWord(w);
 }
 
+const cardMode = () => store.get('cardMode', 'flip');
+// psaní slovíček v kartičkách: česky → napsat; vyhodnocení rovnou nastaví opakování
+function renderWriteCard(w, s) {
+  const r = s.wr, pct = Math.round(s.done / Math.max(1, s.done + s.queue.length) * 100), isNew = !srs()[w.id];
+  view.innerHTML = `<section class="page study">
+    <div class="progress"><i style="width:${pct}%"></i></div>
+    <div class="study-meta"><span>${esc(w.cat)}${isNew ? ' · <em>nové</em>' : ''}</span><span>${s.queue.length} zbývá</span></div>
+    <div class="flash write-card ${r ? 'flipped' : ''}">
+      <p class="prompt">${S.lang === 'ja' ? 'Napiš japonsky' : 'Napiš anglicky'}</p>
+      <div class="pic">${w.pic || ''}</div><div class="word cz">${esc(w.cz)}</div>
+      ${r ? `<div class="divider"></div>${r.val ? `<div class="typed ${r.ok ? 'ok' : 'no'}"><small>Napsal/a jsi</small>${esc(r.val)}</div>` : ''}
+        <div class="answer">${wordFace(w, true)}</div>${r.typo ? '<p class="small muted">Drobný překlep – uznáno.</p>' : ''}${tipBox(w)}
+        <button class="icon-btn" data-a="sayid" data-id="${w.id}" aria-label="Přehrát">${ICON_SPEAK}</button>` : isNew ? `<p class="muted small">Nové slovo – zkus odhadnout, nebo ťukni na Nevím.</p>` : ''}
+    </div>
+    ${r ? `${verbBox(w, S.lang, true)}<p class="fb ${r.ok ? 'good' : 'soft'}">${r.ok ? 'Správně!' : 'Tohle si zopakujeme za chvilku.'}</p>
+      <button class="btn primary wide" data-a="wrgrade" data-g="${r.ok ? 2 : 0}">Pokračovat</button>`
+    : `<input id="cIn" class="type-in" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="${S.lang === 'ja' ? 'ja' : 'en'}" placeholder="${esc(typePlaceholder(S.lang, false))}">
+      <div class="two"><button class="btn soft" data-a="wrskip">Nevím</button><button class="btn primary" data-a="wrcheck">Zkontrolovat</button></div>`}
+    <button class="btn ghost small end" data-a="endsess">Ukončit</button>
+  </section>`;
+  const inp = $('#cIn');
+  if (inp) { inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); wrCheck(false); } }; setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch { } }, 60); }
+}
+function wrCheck(skip) {
+  const s = S.sess, w = L().words.find(x => x.id === s.queue[0]); if (!w || s.wr) return;
+  const val = skip ? '' : ($('#cIn')?.value || '').trim();
+  if (!skip && !val) return;
+  const r = skip ? { ok: false } : checkTyped(val, S.lang === 'ja' ? [w.kana, w.t] : enAnswers(w), S.lang, { ro: w.ro });
+  s.wr = { val, ok: r.ok, typo: !!r.typo };
+  sayWord(w); render();
+}
+
 function grade(g) {
   const s = S.sess, id = s.queue.shift(), data = srs();
+  s.wr = null;
   if (!data[id]) addNewToday();
   data[id] = schedule(data[id], g);
   noteAnswer(id, g > 0);
@@ -926,6 +966,10 @@ const ACTIONS = {
   game: el => { S.lis.mode = el.dataset.v; S.lis.q = null; go('listen'); },
   flip: () => { if (!S.sess.flipped) { S.sess.flipped = true; render(); if (S.sess.dir === 'bw' && S.settings.autoSpeak) sayWord(L().words.find(w => w.id === S.sess.queue[0])); } },
   grade: el => grade(+el.dataset.g),
+  wrgrade: el => grade(+el.dataset.g),
+  wrcheck: () => wrCheck(false),
+  wrskip: () => wrCheck(true),
+  cmode: el => { store.set('cardMode', el.dataset.v); renderCards(); },
   endsess: () => { S.sess = null; go('home'); },
   sayid: el => sayWord(L().words.find(w => w.id === el.dataset.id)),
   saykana: el => say(el.dataset.c),

@@ -17,6 +17,7 @@ export const TRAIN = [
   ['build', 'Skládání vět', 'poskládat větu z dílků, překlad'],
   ['listen', 'Poslech', 'poznat, co zaznělo'],
   ['speak', 'Mluvení', 'zopakovat větu nahlas'],
+  ['write', 'Psaní', 'napsat slovíčko i větu na klávesnici'],
 ];
 
 export const SITUATIONS = [
@@ -34,8 +35,13 @@ export const SITUATIONS = [
   ['🎭', 'Volný čas a kultura', ['Kino a seriály', 'Kultura a umění', 'Muzeum a prohlídky', 'Koupaliště a lázně']],
 ];
 
-const DEF = { level: 'A1', train: ['words', 'build', 'listen', 'speak'] };
-export const prog = lang => ({ ...DEF, ...store.get('prog.' + lang, {}) });
+const DEF = { level: 'A1', train: ['words', 'build', 'listen', 'speak', 'write'], w2: 1 };
+// Psaní přibylo 4. 12. – zapnout ho i těm, kdo už program mají uložený (jen jednou, pak rozhoduje uživatel)
+export const prog = lang => {
+  const p = { ...DEF, ...store.get('prog.' + lang, {}) };
+  if (!p.w2) { p.train = [...new Set([...p.train, 'write'])]; p.w2 = 1; store.set('prog.' + lang, p); }
+  return p;
+};
 export const saveProg = (lang, p) => store.set('prog.' + lang, p);
 export const startIdx = lang => (LEVELS.find(l => l.code === prog(lang).level) || LEVELS[0]).start;
 export const catIdx = (lang, c) => CATS[lang].indexOf(c);

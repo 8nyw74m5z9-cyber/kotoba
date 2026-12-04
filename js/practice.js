@@ -3,6 +3,7 @@
 import { SENTENCES } from './data.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { explainHTML } from './grammarinfo.js';
+import { verbInfo, conjugate, U_I, U_A, U_TE } from './verbs.js';
 import { knownTokens, coverage, PART, glossHtml, tnorm } from './lesson.js';
 
 let C = null;
@@ -97,36 +98,8 @@ function walkAct(a, el) {
 // GRAMATIKA – trenažér
 // =====================================================================
 const G = { mode: null, q: null, score: [0, 0], lang: null };
-const U_I = { う: 'い', く: 'き', ぐ: 'ぎ', す: 'し', つ: 'ち', ぬ: 'に', ぶ: 'び', む: 'み', る: 'り' };
-const U_A = { う: 'わ', く: 'か', ぐ: 'が', す: 'さ', つ: 'た', ぬ: 'な', ぶ: 'ば', む: 'ま', る: 'ら' };
-const U_TE = { う: 'って', つ: 'って', る: 'って', む: 'んで', ぶ: 'んで', ぬ: 'んで', く: 'いて', ぐ: 'いで', す: 'して' };
-const EI = new Set('えけげせぜてでねへべぺめれいきぎしじちぢにひびぴみり');
-// slovesa na -iru/-eru, která se přesto časují jako „u-slovesa“
-const GODAN_RU = /^(帰る|入る|知る|切る|走る|要る|喋る|減る|蹴る|滑る|参る|限る|散る|握る|焦る|茂る|湿る|混じる|交じる|かえる|はいる|しる|はしる)$/;
 const FORMS = [['ます', 'zdvořile (přítomný čas)'], ['ません', 'zápor, zdvořile'], ['ました', 'minulý čas, zdvořile'], ['て', 'tvar -te (a… / prosím…)'], ['たい', 'chci (dělat)'], ['ない', 'zápor, hovorově']];
 
-function verbInfo(w) {
-  const kana = (w.kana || '').replace(/ /g, ''), cz = w.cz.split(/[,(;]/)[0].trim().replace(/ s[ei]$/, '');
-  // české infinitivy končí na -t (dělat, jít); vyřadit čísla a podstatná jména na -ost
-  if (!/[うくぐすつぬぶむる]$/.test(kana) || /(です|ます|ょう|ゅう|ゃう)$/.test(kana) || kana.length < 2) return null;
-  if (!/t$/.test(cz) || /ost$/.test(cz) || /^(pět|šest|devět|deset|dvacet|třicet|čtyřicet|padesát|šedesát|sedmdesát|osmdesát|devadesát)/.test(cz)) return null;
-  if (/[^aeiouyáéíóúůýě]st$/.test(cz) === false && /st$/.test(cz) && !/(jíst|číst|růst|krást|vést|plést|kvést|příst|sníst|přečíst|vyrůst)$/.test(cz)) return null;
-  if (/する$/.test(kana)) return { w, kana, type: 'suru', stem: kana.slice(0, -2) };
-  if (/(^|[^ら])くる$/.test(kana) && /来る$/.test(w.t)) return { w, kana, type: 'kuru', stem: kana.slice(0, -2) };
-  const last = kana.slice(-1);
-  if (last === 'る' && EI.has(kana.slice(-2, -1)) && !GODAN_RU.test(w.t) && !GODAN_RU.test(kana)) return { w, kana, type: 'ichidan', stem: kana.slice(0, -1) };
-  return { w, kana, type: 'godan', stem: kana.slice(0, -1), last };
-}
-function conjugate(v, f, as = v.type) {
-  const s = v.stem;
-  if (as === 'suru') return s + { ます: 'します', ません: 'しません', ました: 'しました', て: 'して', たい: 'したい', ない: 'しない' }[f];
-  if (as === 'kuru') return s + { ます: 'きます', ません: 'きません', ました: 'きました', て: 'きて', たい: 'きたい', ない: 'こない' }[f];
-  if (as === 'ichidan') return s + { ます: 'ます', ません: 'ません', ました: 'ました', て: 'て', たい: 'たい', ない: 'ない' }[f];
-  const last = v.last || v.kana.slice(-1);
-  if (f === 'て') return /いく$/.test(v.kana) ? s.slice(0, -1) + 'いって' : s + U_TE[last];
-  if (f === 'ない') return /^ある$/.test(v.kana) ? 'ない' : s + U_A[last] + 'ない';
-  return s + U_I[last] + f;
-}
 function ruleText(v, f) {
   if (v.type === 'suru') return 'する je nepravidelné: します, しません, しました, して, したい, しない.';
   if (v.type === 'kuru') return 'くる je nepravidelné: きます, きません, きました, きて, きたい, こない.';

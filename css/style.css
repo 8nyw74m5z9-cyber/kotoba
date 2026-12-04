@@ -1025,3 +1025,25 @@ body.dark .sit { background: rgba(255,255,255,.06); }
 .ex-card { margin: 10px 0; padding: 12px 14px; }
 .ex-d { margin: 10px 0; }
 .two:has([data-p="gwhy"]) [data-p="gcheck"] { grid-column: 1 / -1; }
+
+/* v45 – psaní a časování */
+.type-in { width: 100%; box-sizing: border-box; font-size: 20px; padding: 14px 16px; border-radius: 16px; margin: 12px 0 4px;
+  border: 1px solid color-mix(in srgb, currentColor 18%, transparent); background: color-mix(in srgb, var(--card, #fff) 80%, transparent);
+  color: inherit; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); outline: none; }
+.type-in:focus { border-color: var(--accent, #7c5cff); box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent, #7c5cff) 25%, transparent); }
+.typed { margin: 10px 0; padding: 10px 14px; border-radius: 14px; font-size: 18px; text-align: center; }
+.typed small { display: block; font-size: 11px; opacity: .6; text-transform: uppercase; letter-spacing: .05em; }
+.typed.ok { background: color-mix(in srgb, #1fa971 14%, transparent); }
+.typed.no { background: color-mix(in srgb, #ff6f61 14%, transparent); text-decoration: line-through; text-decoration-color: color-mix(in srgb, #ff6f61 60%, transparent); }
+.verb-d { margin: 12px 0; padding: 10px 14px; border-radius: 16px; background: color-mix(in srgb, var(--card, #fff) 70%, transparent);
+  border: 1px solid color-mix(in srgb, currentColor 10%, transparent); text-align: left; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); }
+.verb-d summary { font-weight: 700; cursor: pointer; list-style: none; }
+.verb-d summary::-webkit-details-marker { display: none; }
+.vt { width: 100%; border-collapse: collapse; margin: 8px 0; font-size: 15px; }
+.vt th { text-align: left; font-weight: 500; opacity: .65; padding: 5px 8px 5px 0; white-space: nowrap; vertical-align: top; font-size: 13px; }
+.vt td { padding: 5px 0; border-bottom: 1px solid color-mix(in srgb, currentColor 8%, transparent); }
+.vt td b { display: block; font-size: 16px; }
+.vt td small { opacity: .65; font-size: 12px; }
+.vt-type { margin: 8px 0 0; font-weight: 700; font-size: 13px; color: var(--accent, #7c5cff); }
+.card-mode { margin-top: 10px; }
+.write-card .word.cz { font-size: 26px; }
