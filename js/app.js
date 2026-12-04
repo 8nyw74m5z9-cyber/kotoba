@@ -6,8 +6,9 @@ import { store, profiles } from './store.js';
 import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair, online, pushNow } from './sync.js';
 import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus } from './lesson.js';
+import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 23';
+export const VERSION = '4. 12. – 24';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', hero: 'sky', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -98,8 +99,8 @@ const xp = n => addXp(S.lang, n);
 
 function lessonCtx() {
   return {
-    view, lang: S.lang, settings: S.settings, wordFace, tipBox, confetti, markActive, sayWord, say, voc: callName(profiles.current()),
-    onExit: () => go('home'),
+    view, lang: S.lang, settings: S.settings, wordFace, tipBox, confetti, markActive, sayWord, say, voc: callName(profiles.current()), noteAnswer,
+    onExit: () => { go('home'); checkBadges(); },
   };
 }
 
@@ -303,6 +304,7 @@ function grade(g) {
   const s = S.sess, id = s.queue.shift(), data = srs();
   if (!data[id]) addNewToday();
   data[id] = schedule(data[id], g);
+  noteAnswer(id, g > 0);
   xp(g === 0 ? 1 : 2);
   saveSrs(data);
   if (g === 0) { s.queue.splice(Math.min(3, s.queue.length), 0, id); s.again++; }
@@ -381,7 +383,7 @@ function kanaAnswer(r) {
 }
 
 // ---------- Hry: obrázky, pexeso, poslech, výslovnost ----------
-const GAMES = [['pic', 'Obrázky'], ['memo', 'Pexeso'], ['hear', 'Poslech'], ['say', 'Mluvení']];
+const GAMES = [['pic', 'Obrázky'], ['memo', 'Pexeso'], ['hear', 'Poslech'], ['say', 'Mluvení'], ...EXTRA_MODES];
 
 function nextListenQ() {
   const data = srs(), words = S.lis.mode === 'pic' ? L().words.filter(w => w.pic) : L().words;
@@ -411,9 +413,11 @@ function newMemo() {
 
 function renderListen() {
   const l = S.lis;
-  const seg = `<div class="seg">${GAMES.map(([v, n]) => `<button class="${l.mode === v ? 'on' : ''}" data-a="lmode" data-v="${v}">${n}</button>`).join('')}</div>`;
+  const seg = `<div class="seg games">${GAMES.map(([v, n]) => `<button class="${l.mode === v ? 'on' : ''}" data-a="lmode" data-v="${v}">${n}</button>`).join('')}</div>`;
   let body, title;
-  if (l.mode === 'memo') {
+  if (EXTRA_MODES.some(m => m[0] === l.mode)) {
+    ({ title, body } = renderExtra(l.mode));
+  } else if (l.mode === 'memo') {
     if (!S.memo) newMemo();
     const m = S.memo, fin = m.done.size === 6;
     const best = store.get('memo.best.' + S.lang, null);
@@ -458,7 +462,7 @@ function renderListen() {
           <button class="icon-btn" data-a="lplay" aria-label="Přehrát">${ICON_SPEAK}</button></div>
         ${can ? `<button class="mic ${l.rec ? 'rec' : ''}" data-a="lrec"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>${l.rec ? 'Poslouchám…' : 'Klepni a řekni to'}</span></button>`
           : `<p class="note card">Tento prohlížeč neumí rozpoznávat řeč. Na iPhonu zapni Diktování (Nastavení → Obecné → Klávesnice).</p>`}
-        ${q.heard != null ? `<div class="result ${q.ok ? 'good' : 'bad'}"><b>${q.ok ? 'Správně!' : 'Ještě jednou'}</b><small>Slyšel jsem: ${esc(q.heard || '—')}</small></div>` : ''}
+        ${q.heard != null ? `<div class="result ${q.ok ? 'good' : 'bad'}"><b>${q.ok ? 'Správně!' : 'Ještě jednou'}${q.score != null ? ` · výslovnost ${q.score} %` : ''}</b>${q.score != null ? `<span class="stars">${'★'.repeat(Math.round(q.score / 20))}${'☆'.repeat(5 - Math.round(q.score / 20))}</span>` : ''}<small>Slyšel jsem: ${esc(q.heard || '—')}${!q.ok && q.score >= 60 ? ' – skoro, zkus pomaleji a zřetelněji' : ''}</small></div>` : ''}
         <button class="btn soft wide" data-a="lnext">Další slovo</button>`;
     }
   }
@@ -498,8 +502,11 @@ async function listenRec() {
     const alts = await listen(tts());
     const w = q.w;
     const targets = (S.lang === 'ja' ? [w.t, w.kana, w.ro] : [w.t, w.t.replace(/^to /, '')]).map(normalize);
-    q.ok = alts.some(a => targets.includes(normalize(a)));
+    q.score = pronScore(alts.map(normalize), targets);
+    q.ok = alts.some(a => targets.includes(normalize(a))) || q.score >= 85;
+    if (q.ok) q.score = Math.max(q.score, 90);
     q.heard = alts[0] || '';
+    noteAnswer(w.id, q.ok);
     if (q.ok) { markActive(); xp(2); }
   } catch (e) {
     q.heard = e.message === 'not-allowed' ? '(mikrofon nemá povolení)' : '(nic jsem nezachytil)';
@@ -537,6 +544,8 @@ function renderSettings() {
       ${voiceHtml(st)}
       <label>Rychlost řeči<input type="range" min="0.5" max="1.2" step="0.05" data-s="rate" value="${st.rate}"></label>
     </div>
+    <h3 class="section">Připomínka</h3>
+    <div class="form">${reminderHtml()}</div>
     <h3 class="section">Asistent pro rozhovory</h3>
     <div class="form">
       <label>Asistent<select data-s="asstGender">${opt('asstGender', [['f', 'Žena (ženský hlas)'], ['m', 'Muž (mužský hlas)']])}</select></label>
@@ -733,6 +742,8 @@ function renderProfile() {
   view.innerHTML = `<section class="page">
     <p class="eyebrow">Profil</p><h1>${avHtml(me.avatar)} ${esc(me.name)}</h1>
     ${personCard(me.name, me.avatar, l => langStats(l), dni(activeDays()), true)}
+    <h3 class="section">Odznaky</h3>
+    ${badgesHtml()}
     ${pairHtml()}
     <details class="gram"><summary>Sdílet odkazem (bez propojení)</summary>
       <button class="btn soft wide" data-a="share">Poslat moje výsledky odkazem</button>
@@ -873,6 +884,7 @@ const ACTIONS = {
   lans: el => {
     const q = S.lis.q; if (q.answered) return;
     q.answered = el.dataset.id; S.lis.score[1]++;
+    noteAnswer(q.w.id, q.answered === q.w.id);
     if (q.answered === q.w.id) {
       S.lis.score[0]++; S.lis.streak = (S.lis.streak || 0) + 1; xp(2);
       if (S.lis.streak % 5 === 0) confetti();
@@ -926,6 +938,8 @@ const ACTIONS = {
 };
 
 view.addEventListener('click', e => {
+  const x = e.target.closest('[data-x]');
+  if (x && view.contains(x)) { e.stopPropagation(); extraAct(x.dataset.x, x); return; }
   const el = e.target.closest('[data-a]');
   if (!el || !view.contains(el)) return;
   if (el.dataset.a !== 'flip') e.stopPropagation();
@@ -969,3 +983,4 @@ startSync(syncChanged);
 
 if ('serviceWorker' in navigator && location.protocol !== 'file:') navigator.serviceWorker.register('sw.js');
 document.addEventListener('visibilitychange', () => { if (!document.hidden) applyTheme(S.settings); });
+initExtra({ S, L, LANGS, store, srs, say, sayWord, speak: (t, g) => speak(t, tts(), S.settings.rate, g), wordFace, tipBox, xp, markActive, toast, confetti, ICON_SPEAK, renderListen, avHtml, langStats, streak, pushNow });

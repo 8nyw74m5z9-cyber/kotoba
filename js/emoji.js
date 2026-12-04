@@ -1,7 +1,7 @@
 // Hezčí obrázky: emoji se nahradí 3D obrázky Microsoft Fluent Emoji (licence MIT,
 // balíček @lobehub/fluent-emoji-3d přes CDN jsDelivr). Bez internetu zůstane obyčejné emoji.
 const CDN = 'https://cdn.jsdelivr.net/npm/@lobehub/fluent-emoji-3d@1.1.0/assets/';
-const SEL = '.pic, .bigpic, .mpic, .dpic, .ni, .wod-pic:not(.letter), .av, .hero-av, .asst-av, .avatars button, .big-emoji, .me';
+const SEL = '.pic, .bigpic, .mpic, .dpic, .ni, .wod-pic:not(.letter), .av, .hero-av, .asst-av, .avatars button, .big-emoji, .me, .bi, .sline-pic';
 const ONLY_EMOJI = /^(?:\p{Extended_Pictographic}|\p{Regional_Indicator}|[‍️⃣#*0-9]|\p{Emoji_Modifier})+$/u;
 const code = s => [...s].map(c => c.codePointAt(0).toString(16)).join('-');
 

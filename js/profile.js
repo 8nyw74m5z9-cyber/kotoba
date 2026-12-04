@@ -154,7 +154,8 @@ export function snapshot(id) {
     const s = langStats(lang, id);
     L[lang] = { x: s.xp, l: s.learned, m: s.mastered, k: s.kanaKnown, b: bits(s.learnedIds, lang) };
   }
-  return { v: 1, id: p.id, n: p.name, a: p.avatar, t: Date.now(), d: activeDays(id), wk: { s: weekStart(), n: weekLessons(id) }, L };
+  const du = store.getFor(id, 'duel', null), dr = store.getFor(id, 'duelLast', null);
+  return { v: 1, id: p.id, n: p.name, a: p.avatar, t: Date.now(), d: activeDays(id), wk: { s: weekStart(), n: weekLessons(id) }, L, ...(du ? { du } : {}), ...(dr ? { dr } : {}) };
 }
 
 const toB64url = s => btoa(unescape(encodeURIComponent(s))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
@@ -191,7 +192,9 @@ export function cleanSnap(snap) {
     L[lang] = { x: num(x.x), l: num(x.l), m: num(x.m), k: num(x.k), b: str(x.b, 4000).replace(/[^A-Za-z0-9+/=]/g, '') };
   }
   const wk = snap.wk && typeof snap.wk === 'object' ? { s: num(snap.wk.s, 1e14), n: num(snap.wk.n, 1000) } : { s: 0, n: 0 };
-  return { v: 1, id, n: str(snap.n, 40) || '?', a: str(snap.a, 8), t: num(snap.t, Date.now() + 864e5), d: num(snap.d, 1e5), wk, L };
+  const du = snap.du && typeof snap.du === 'object' ? { k: num(snap.du.k, 1e10), g: snap.du.g === 'ja' ? 'ja' : 'en', s: num(snap.du.s, 10), t: num(snap.du.t, Date.now() + 864e5) } : null;
+  const dr = snap.dr && typeof snap.dr === 'object' ? { k: num(snap.dr.k, 1e10), s: num(snap.dr.s, 10) } : null;
+  return { v: 1, id, n: str(snap.n, 40) || '?', a: str(snap.a, 8), t: num(snap.t, Date.now() + 864e5), d: num(snap.d, 1e5), wk, L, ...(du ? { du } : {}), ...(dr ? { dr } : {}) };
 }
 
 export function mergeSnap(raw) {

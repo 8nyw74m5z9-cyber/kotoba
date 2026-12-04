@@ -40,7 +40,7 @@ Nová verze se načte po zavření a znovuotevření aplikace. Při každém nah
 - **Vzhled**: Nastavení → Vzhled (8 barev, tmavé pozadí). Jemné hodnocení chyb = chyby žlutě místo červeně.
 
 ## Soubory
-- `js/course.js` – lekce kurzu 12–23 a gramatika; `js/course2.js` – lekce 24–30; `js/course3.js` – lekce 31–38; `js/course4.js` – lekce 39–46; `js/course5.js` – lekce 47–54; `js/course6.js` – lekce 55–62; `js/course7.js` – lekce 63–70; `js/course8.js` – lekce 71–78; `vendor/` – knihovny PeerJS a Anthropic SDK
+- `js/course.js` – lekce kurzu 12–23 a gramatika; `js/course2.js` – lekce 24–30; `js/course3.js` – lekce 31–38; `js/course4.js` – lekce 39–46; `js/course5.js` – lekce 47–54; `js/course6.js` – lekce 55–62; `js/course7.js` – lekce 63–70; `js/course8.js` – lekce 71–78; `js/extra.js` – scénky, čtení, psaní, sešit chyb, souboj, odznaky, připomínka; `js/scenes.js` – texty scének a příběhů; `js/emoji.js` – 3D obrázky; `js/glass.js` – efekt skla; `vendor/` – knihovny PeerJS a Anthropic SDK
 - `js/lesson.js` – denní lekce
 - `js/profile.js`, `js/store.js` – profily, úroveň, sdílení
 - `js/sync.js` – propojené telefony (PeerJS)

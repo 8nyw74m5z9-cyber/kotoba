@@ -787,3 +787,54 @@ img.fe { width: 1em; height: 1em; object-fit: contain; vertical-align: -0.12em; 
 .ni img.fe { width: 38px; height: 38px; }
 .node.todo .ni img.fe { filter: grayscale(.85) opacity(.8); }
 .wod-pic img.fe { width: 36px; height: 36px; }
+
+/* ---------- Hry: více režimů ---------- */
+.seg.games { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; border-radius: 16px; }
+.seg.games button { border-radius: 12px; padding: 8px 4px; font-size: 13px; }
+.center-card { text-align: center; padding: 28px 20px; }
+.center-card h2 { margin: 6px 0 8px; }
+/* scénky */
+.scene { padding: 10px 12px; display: flex; flex-direction: column; gap: 8px; margin-top: 12px; }
+.sline { display: flex; align-items: flex-start; gap: 10px; padding: 8px 6px; border-radius: 14px; transition: background .3s; }
+.sline.b { flex-direction: row-reverse; text-align: right; }
+.sline.now { background: color-mix(in srgb, var(--accent) 14%, transparent); }
+.sline .who { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font: 800 13px var(--round); background: var(--accent); color: #fff; }
+.sline.b .who { background: #ff7a8a; }
+.stext { flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.stext b { font-weight: 600; font-size: 16px; }
+.stext b.jp { font: 500 18px/1.5 var(--jp-sans); }
+.stext small { color: var(--muted); font-size: 13px; }
+.stext .hid { color: var(--muted); letter-spacing: 4px; }
+.sq { margin-bottom: 14px; }
+.sq p { margin: 0 0 8px; }
+.chip.ok { background: var(--good); color: #fff; }
+.chip.no { background: #f6d58a; color: #5c4a12; }
+button.chip { cursor: pointer; }
+/* čtení */
+.story { padding: 18px 16px; }
+.rs { margin: 0 0 14px; font-size: 19px; line-height: 1.9; }
+.rs.jp { font: 400 21px/2 var(--jp-sans); }
+.rw { padding: 2px 3px; border-radius: 8px; border-bottom: 2px dotted color-mix(in srgb, var(--accent) 45%, transparent); }
+.rw.on { background: var(--accent); color: #fff; border-bottom-color: transparent; }
+.rs .icon-btn { vertical-align: middle; margin-left: 4px; }
+.rs .ro { display: block; font-size: 13px; color: var(--muted); line-height: 1.4; }
+.gloss { position: sticky; bottom: calc(96px + env(safe-area-inset-bottom)); margin: 10px 0; padding: 12px 16px; border-radius: 16px; background: var(--ink); color: var(--bg); font-size: 16px; animation: rise .2s ease both; z-index: 3; }
+/* psaní */
+.wbox { position: relative; width: min(100%, 320px); aspect-ratio: 1; margin: 6px auto 12px; border-radius: 24px; background: var(--surface); box-shadow: var(--lift);
+  background-image: linear-gradient(transparent calc(50% - .5px), rgba(128,128,140,.25) 50%, transparent calc(50% + .5px)), linear-gradient(90deg, transparent calc(50% - .5px), rgba(128,128,140,.25) 50%, transparent calc(50% + .5px)); }
+.wghost { position: absolute; inset: 0; display: grid; place-items: center; pointer-events: none; }
+.wghost span { font: 400 220px/1 var(--jp-sans); color: rgba(128,128,140,.2); }
+.wghost svg { width: 92%; height: 92%; }
+.wghost .stroke { fill: none; stroke: color-mix(in srgb, var(--accent) 55%, #888); stroke-width: 3.2; stroke-linecap: round; stroke-linejoin: round; opacity: .55; animation: draw .6s ease forwards; }
+@keyframes draw { to { stroke-dashoffset: 0; } }
+#wCanvas { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; border-radius: 24px; }
+/* souboj */
+.duel-row .btn.small { padding: 8px 12px; flex: none; }
+/* odznaky */
+.badges { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin-bottom: 8px; }
+.bdg { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 16px; background: var(--surface-2); text-align: center; opacity: .45; filter: grayscale(1); }
+.bdg.on { opacity: 1; filter: none; background: var(--surface); box-shadow: var(--lift); }
+.bdg .bi { font-size: 28px; line-height: 1; }
+.bdg small { font-size: 11px; line-height: 1.2; color: var(--muted); }
+.form input[type=time] { border: 0; background: transparent; color: var(--muted); font-size: 15px; text-align: right; }
+.stars { display: block; color: #f5b301; letter-spacing: 2px; font-size: 18px; }

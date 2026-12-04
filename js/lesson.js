@@ -100,6 +100,7 @@ function award(n) { L.xp += n; addXp(L.ctx.lang, n); }
 
 function feedback(ok) {
   L.answered = true; L.ok = ok;
+  const cur = L.steps[L.i]; if (cur?.w) L.ctx.noteAnswer?.(cur.w.id, ok);
   if (ok) { L.right++; award(3); L.msg = L.ctx.lang === 'ja' && Math.random() < 0.35 ? pick(PRAISE_JA) : pick(PRAISE); }
   else { award(1); L.msg = pick(COMFORT); }
 }
