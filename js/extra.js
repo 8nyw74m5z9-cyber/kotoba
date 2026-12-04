@@ -1,6 +1,7 @@
 // Další části Kotoby: sešit chyb, scénky, čtení, psaní, souboj, odznaky, připomínka.
 import { SCENES, STORIES } from './scenes.js';
 import { KANA } from './data.js';
+import { checkTyped, enAnswers } from './typing.js';
 
 let C = null;              // kontext z app.js
 const X = { scene: null, story: null, mist: null, write: null, duel: null };
@@ -123,7 +124,7 @@ function renderWrite() {
   if (!X.write) X.write = writeQ();
   const q = X.write;
   if (C.S.lang === 'en') {
-    const ok = q.checked && q.typed.trim().toLowerCase() === q.w.t.toLowerCase();
+    const ok = q.checked && checkTyped(q.typed, enAnswers(q.w), 'en').ok;
     return { title: 'Diktát', body: `<p class="muted center-text">Poslechni si slovo a napiš ho anglicky.</p>
       <div class="quiz-card"><button class="play" data-x="wsay" aria-label="Přehrát">${C.ICON_SPEAK}</button><p class="muted">${esc(q.w.cz)}</p></div>
       <input class="big-input" id="dictIn" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="napiš slovo…" value="${esc(q.typed)}">

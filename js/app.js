@@ -1,4 +1,4 @@
-import { LANGS, CATS, KANA, KANA_GRID, GRAMMAR } from './data.js';
+import { LANGS, CATS, KANA, KANA_GRID, GRAMMAR, SENTENCES } from './data.js';
 import { schedule, intervalLabel, isDue, today } from './srs.js';
 import { speak, canListen, listen, normalize, voicesFor, voiceGender, voicesReady } from './speech.js';
 import { renderChat, ICON_SPEAK, translate, assistant } from './chat.js';
@@ -9,14 +9,15 @@ import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusTo
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
 import { renderSounds, soundsAct } from './sounds.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
-import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
+import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice, focusTense } from './practice.js';
+import { weakList, weakWords, weakSentences } from './weak.js';
 import { explainHTML, basicsList } from './grammarinfo.js';
 import { verbBox } from './verbs.js';
 import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 45';
+export const VERSION = '4. 12. – 46';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -260,7 +261,7 @@ const fold = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '
 const focus = () => store.get('focus.' + S.lang, []);
 
 // Učivo = Slovíčka | Gramatika (Robert: gramatiku do spodní lišty, společný název)
-const subSeg = () => `<div class="seg learn-seg">${[['words', 'Slovíčka'], ['gram', 'Gramatika']].map(([v, n]) => `<button class="${(S.cardsSub || 'words') === v ? 'on' : ''}" data-a="csub" data-v="${v}">${n}</button>`).join('')}</div>`;
+const subSeg = () => `<div class="seg learn-seg">${[['words', 'Slovíčka'], ['gram', 'Gramatika'], ['weak', 'Slabá místa']].map(([v, n]) => `<button class="${(S.cardsSub || 'words') === v ? 'on' : ''}" data-a="csub" data-v="${v}">${n}</button>`).join('')}</div>`;
 function renderGrammarPage() {
   const g = renderGram();
   view.innerHTML = `<section class="page">
@@ -274,9 +275,35 @@ function renderGrammarPage() {
     <div class="list gram">${CATS[S.lang].filter(c => GRAMMAR[S.lang][c]).map(c => `<details class="row-d"><summary><b>${CATS[S.lang].indexOf(c) + 1}. ${esc(c)}</b><span class="chev">›</span></summary><p>${esc(GRAMMAR[S.lang][c])}</p></details>`).join('')}</div>
   </section>`;
 }
+// Slabá místa: kde chybuješ nejčastěji – slova, věty, časy, částice, slovesa
+function renderWeakPage() {
+  const lang = S.lang, words = L().words, ww = weakWords(lang).map(([id, n]) => [words.find(w => w.id === id), n]).filter(x => x[0]);
+  const ws = weakSentences(lang).map(([t, v]) => [SENTENCES[lang].find(x => x.t === t), v.lapses]).filter(x => x[0]);
+  const TN = Object.fromEntries((lang === 'ja' ? TENSES_JA : TENSES).map(t => [t.id, t.name]));
+  const CONJ = { godan: 'skupina 1', ichidan: 'skupina 2', suru: 'する', kuru: 'くる' }, FORM = { ます: '〜ます', ません: '〜ません', ました: '〜ました', て: 'tvar -te', たい: '〜たい', ない: '〜ない' };
+  const bar = r => `<span class="wbar"><i style="width:${Math.round(r * 100)}%"></i></span>`;
+  const gram = [
+    ...weakList(lang, 'tense').map(([k, r, n]) => [`${lang === 'ja' ? 'Tvar' : 'Čas'}: ${TN[k] || k}`, r, n, `<button class="btn soft small" data-a="wtense" data-v="${esc(k)}">Trénovat</button>`]),
+    ...weakList(lang, 'part').map(([k, r, n]) => [`Částice ${k}`, r, n, '']),
+    ...weakList(lang, 'conj').map(([k, r, n]) => { const [t, f] = k.split(':'); return [`Časování: ${CONJ[t] || t}, ${FORM[f] || f}`, r, n, '']; }),
+    ...weakList(lang, 'irr').map(([k, r, n]) => [`Nepravidelné sloveso ${k}`, r, n, '']),
+    ...weakList(lang, 'fill').map(([k, r, n]) => [`Malé slovo „${k}“`, r, n, '']),
+  ].sort((a, b) => b[1] - a[1]).slice(0, 12);
+  const empty = !ww.length && !ws.length && !gram.length;
+  view.innerHTML = `<section class="page weak-page">
+    <p class="eyebrow">Učivo</p><h1>Slabá místa</h1>${subSeg()}
+    <p class="muted">Co ti zatím nejde. Denní lekce sem sama sahá – slabá slova do ní přidávám a správnou odpovědí z přehledu mizí.</p>
+    ${empty ? `<div class="card center-card"><div class="big-emoji">🎯</div><h2>Zatím nic</h2><p class="muted">Jakmile v lekcích, kartičkách nebo gramatice chybuješ, ukážu ti tady, na co se zaměřit.</p></div>` : `
+    ${ww.length || ws.length ? `<button class="btn primary wide" data-a="weaklesson">Lekce jen na slabá místa ➜</button>` : ''}
+    ${ww.length ? `<h3 class="section">Slovíčka</h3><div class="list">${ww.map(([w, n]) => `<button class="row" data-a="sayid" data-id="${w.id}"><span class="dpic">${w.pic || ''}</span><span class="dmain"><b>${esc(w.t)}</b>${lang === 'ja' ? `<small>${esc(w.kana)} · ${esc(w.ro)}</small>` : ''}</span><span class="cz">${esc(w.cz)} <i class="miss">${'●'.repeat(n)}</i></span></button>`).join('')}</div>` : ''}
+    ${ws.length ? `<h3 class="section">Věty</h3><div class="list">${ws.map(([x, n]) => `<div class="row static"><span class="dmain"><b>${esc(x.t)}</b><small>${esc(x.cz)}</small></span><span class="cz"><i class="miss">${'●'.repeat(Math.min(5, n))}</i></span></div>`).join('')}</div>` : ''}
+    ${gram.length ? `<h3 class="section">Gramatika</h3><div class="list">${gram.map(([n, r, c, b]) => `<div class="row static wrow"><span class="dmain"><b>${esc(n)}</b><small>${Math.round(r * 100)} % chyb · ${c}× špatně</small>${bar(r)}</span>${b}</div>`).join('')}</div>` : ''}`}
+  </section>`;
+}
 function renderCards() {
   const s = S.sess;
   if (!s && S.cardsSub === 'gram') return renderGrammarPage();
+  if (!s && S.cardsSub === 'weak') return renderWeakPage();
   if (!s) {
     const data = srs();
     view.innerHTML = `<section class="page">
@@ -969,6 +996,8 @@ const ACTIONS = {
   wrgrade: el => grade(+el.dataset.g),
   wrcheck: () => wrCheck(false),
   wrskip: () => wrCheck(true),
+  wtense: el => { focusTense(S.lang, el.dataset.v); S.cardsSub = 'gram'; renderCards(); window.scrollTo(0, 0); },
+  weaklesson: () => { startLesson({ ...lessonCtx(), weak: true }); go('lesson'); },
   cmode: el => { store.set('cardMode', el.dataset.v); renderCards(); },
   endsess: () => { S.sess = null; go('home'); },
   sayid: el => sayWord(L().words.find(w => w.id === el.dataset.id)),

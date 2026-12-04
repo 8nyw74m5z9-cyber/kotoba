@@ -3,11 +3,20 @@
 import { SENTENCES } from './data.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { explainHTML } from './grammarinfo.js';
-import { verbInfo, conjugate, U_I, U_A, U_TE } from './verbs.js';
+import { verbInfo, conjugate } from './verbs.js';
+import { noteWeak } from './weak.js';
+import { checkTyped, typePlaceholder } from './typing.js';
 import { knownTokens, coverage, PART, glossHtml, tnorm } from './lesson.js';
 
 let C = null;
-export function initPractice(ctx) { C = ctx; }
+export function initPractice(ctx) {
+  C = ctx;
+  // psací pole trenažéru: rozepsaný text přežije překreslení, Enter = zkontrolovat
+  document.addEventListener('input', e => { if (e.target.id === 'gIn' && G.q) G.q.draft = e.target.value; });
+  document.addEventListener('keydown', e => { if (e.target.id === 'gIn' && e.key === 'Enter') { e.preventDefault(); document.querySelector('[data-p="gcheck"]')?.click(); } });
+}
+// ze stránky Slabá místa: rovnou trénovat daný čas / tvar
+export function focusTense(lang, id) { G.lang = lang; G.mode = 'tense'; G.tense = id; G.q = null; G.score = [0, 0]; }
 export const PRACTICE_MODES = [['walk', 'Na cesty'], ['gram', 'Gramatika']];
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -203,19 +212,22 @@ export function renderGram() {
 }
 function renderTense(seg, q) {
   const chips = `<div class="chips tense-chips">${[['mix', 'Mix všech'], ...(C.S.lang === 'ja' ? TENSES_JA : TENSES).map(t => [t.id, t.name])].map(([v, n]) => `<button class="chip ${(G.tense || 'mix') === v ? 'on' : ''}" data-p="gtense" data-v="${v}">${esc(n)}</button>`).join('')}</div>`;
-  const used = new Set(q.built.map(b => b.k)), ok = q.ans === 'ok';
+  const used = new Set(q.built.map(b => b.k)), ok = q.ans === 'ok', typing = !!G.typeT;
+  const how = `<div class="seg small-seg">${[['', '🧩 Skládat'], ['1', '⌨️ Psát']].map(([v, n]) => `<button class="${(G.typeT ? '1' : '') === v ? 'on' : ''}" data-p="gtype" data-v="${v}">${n}</button>`).join('')}</div>`;
   const rule = `<p class="small"><b>${esc(q.t.name)} – ${esc(q.t.en)}</b></p><p class="small">Tvoření: ${esc(q.t.form)}</p><p class="small">Kdy: ${esc(q.t.use)}</p><p class="small muted">Signální slova: ${esc(q.t.signal)}</p>`;
-  const body = `${seg}${chips}<p class="muted center-text">${G.score[0]} / ${G.score[1]} správně</p>
+  const body = `${seg}${chips}${how}<p class="muted center-text">${G.score[0]} / ${G.score[1]} správně</p>
     <div class="quiz-card gram-q"><p class="gram-ask">${C.S.lang === 'ja' ? 'Tvar' : 'Čas'}: <b>${esc(q.t.name)}</b> <small class="muted">(${esc(q.t.en)})</small></p><p class="cz-sent">${esc(q.cz)}</p></div>
-    <div class="slots ${q.ans ? (ok ? 'ok' : 'no') : ''}">${q.built.map(b => `<button class="tok on" data-p="gunb" data-k="${b.k}">${esc(b.t)}</button>`).join('') || '<span class="muted small">Klepej na slova dole…</span>'}</div>
+    ${q.typedMode ? (q.ans ? `<div class="typed ${ok ? 'ok' : 'no'}"><small>Napsal/a jsi</small>${esc(q.typed || '—')}</div>${q.typo ? '<p class="small muted center-text">Drobný překlep – uznáno.</p>' : ''}` : '')
+      : `<div class="slots ${q.ans ? (ok ? 'ok' : 'no') : ''}">${q.built.map(b => `<button class="tok on" data-p="gunb" data-k="${b.k}">${esc(b.t)}</button>`).join('') || '<span class="muted small">Klepej na slova dole…</span>'}</div>`}
     ${q.ans ? `${ok ? '' : `<div class="solution"><div class="sent">${esc(q.en)}</div></div>`}${q.ro ? `<div class="ro center-text">${esc(q.ro)}</div>` : ''}
       <div class="coach"><span class="asst-av coach-av">${C.coach().icon}</span><div class="coach-say"><small>${esc(C.coach().name)}</small><p>${ok ? 'Přesně tak!' : 'Skoro. Správně je: <b>' + esc(q.en) + '</b>'}</p>${rule}</div></div>
       <details class="row-d ex-d" ${q.why ? 'open' : ''}><summary><b>📖 Proč to tak je a kdy se to používá</b><span class="chev">›</span></summary>${explainHTML(C.S.lang, q.t.id)}</details>
       <button class="btn primary wide" data-p="gnext">Další</button>`
-    : `<div class="pool">${q.pool.map(p => `<button class="tok ${used.has(p.k) ? 'used' : ''}" data-p="gtok" data-k="${p.k}">${esc(p.t)}</button>`).join('')}</div>
+    : `${typing ? `<input id="gIn" class="type-in" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="${C.S.lang === 'ja' ? 'ja' : 'en'}" placeholder="${esc(typePlaceholder(C.S.lang, true))}" value="${esc(q.draft || '')}">`
+        : `<div class="pool">${q.pool.map(p => `<button class="tok ${used.has(p.k) ? 'used' : ''}" data-p="gtok" data-k="${p.k}">${esc(p.t)}</button>`).join('')}</div>`}
       ${q.why ? `<div class="card ex-card">${explainHTML(C.S.lang, q.t.id)}</div>` : ''}
       ${q.hint ? `<div class="coach"><span class="asst-av coach-av">${C.coach().icon}</span><div class="coach-say"><small>${esc(C.coach().name)}</small>${rule}</div></div>` : ''}
-      <div class="two"><button class="btn soft" data-p="ghint">💡 Jak se tvoří</button><button class="btn soft" data-p="gwhy">📖 Proč a kdy</button><button class="btn primary" data-p="gcheck" ${q.built.length ? '' : 'disabled'}>Zkontrolovat</button></div>`}`;
+      <div class="two"><button class="btn soft" data-p="ghint">💡 Jak se tvoří</button><button class="btn soft" data-p="gwhy">📖 Proč a kdy</button><button class="btn primary" data-p="gcheck" ${q.built.length || typing ? '' : 'disabled'}>Zkontrolovat</button></div>`}`;
   return { title: 'Gramatika', body };
 }
 function gramAct(a, el) {
@@ -225,8 +237,15 @@ function gramAct(a, el) {
   if (a === 'gunb') { if (q.ans) return; q.built = q.built.filter(x => x.k !== +el.dataset.k); return rerender(); }
   if (a === 'ghint') { q.hint = !q.hint; return rerender(); }
   if (a === 'gwhy') { q.why = !q.why; return rerender(); }
+  if (a === 'gtype') { G.typeT = !!el.dataset.v; if (q && !q.ans) { q.built = []; } return rerender(); }
   if (a === 'gcheck') {
-    const ok = q.built.map(b => b.t).join(' ') === q.en;
+    let ok;
+    if (G.typeT) {
+      const val = (document.getElementById('gIn')?.value || '').trim(); if (!val) return;
+      const r = checkTyped(val, [q.en, q.toks.join('')], C.S.lang, { ro: q.ro });
+      ok = r.ok; q.typed = val; q.typo = !!r.typo; q.typedMode = true;
+    } else ok = q.built.map(b => b.t).join(' ') === q.en;
+    noteWeak(C.S.lang, 'tense', q.t.id, ok);
     q.ans = ok ? 'ok' : 'no'; G.score[1]++; if (ok) G.score[0]++; C.xp(ok ? (q.hint ? 2 : 3) : 0); C.markActive(); C.say(q.en);
     return rerender();
   }
@@ -235,6 +254,7 @@ function gramAct(a, el) {
   if (a === 'gans') {
     const q = G.q; if (q.ans) return; q.ans = el.dataset.v; const ok = q.ans === q.right;
     G.score[1]++; if (ok) G.score[0]++; C.xp(ok ? 2 : 0); C.markActive();
+    noteWeak(C.S.lang, q.kind, q.kind === 'conj' ? q.v.type + ':' + q.f : q.kind === 'irr' ? q.b : q.right, ok);
     if (q.kind === 'conj') C.say(q.right); else if (q.kind === 'irr') C.say(q.right.split(' / ')[0]); else C.say(q.s.t);
     return rerender();
   }

@@ -53,5 +53,5 @@ export function checkTyped(input, answers, lang, extra = {}) {
 }
 
 export function typePlaceholder(lang, sent) {
-  return lang === 'ja' ? `Napiš ${sent ? 'větu' : 'slovo'} hiraganou (nebo v romaji)…` : `Napiš ${sent ? 'větu' : 'slovo'} anglicky…`;
+  return lang === 'ja' ? `${sent ? "Věta" : "Slovo"} – kana nebo romaji…` : `Napiš ${sent ? 'větu' : 'slovo'} anglicky…`;
 }

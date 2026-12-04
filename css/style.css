@@ -1047,3 +1047,15 @@ body.dark .sit { background: rgba(255,255,255,.06); }
 .vt-type { margin: 8px 0 0; font-weight: 700; font-size: 13px; color: var(--accent, #7c5cff); }
 .card-mode { margin-top: 10px; }
 .write-card .word.cz { font-size: 26px; }
+
+/* v46 – slabá místa, kandži, diktát */
+.wbar { display: block; height: 6px; border-radius: 6px; margin-top: 6px; background: color-mix(in srgb, currentColor 10%, transparent); overflow: hidden; }
+.wbar i { display: block; height: 100%; border-radius: 6px; background: linear-gradient(90deg, #ffb347, #ff6f61); }
+.row.static { cursor: default; }
+.wrow { gap: 10px; align-items: center; }
+.wrow .dmain { flex: 1; min-width: 0; }
+.wrow .btn.small { padding: 8px 12px; font-size: 13px; white-space: nowrap; }
+i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10px; }
+.opt.kj .oj { font-size: 30px; line-height: 1.2; }
+.opt.kj small { display: block; font-size: 12px; opacity: .7; }
+.small-seg { margin: 8px auto; max-width: 280px; }
