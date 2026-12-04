@@ -956,3 +956,25 @@ body.dark .cs { background: rgba(255,255,255,.06); }
 .look-retro :is([data-a=lnext], [data-x=mnext], [data-p=gnext], [data-snd=next]).btn.primary { bottom: calc(64px + env(safe-area-inset-bottom)); }
 body:not(.focus) .quiz-card { padding: 18px 16px 12px; margin: 10px 0; }
 body:not(.focus) .quiz-card .bigpic { font-size: 76px; }
+/* v37 – Můj program */
+.prog-card { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px 14px; margin: 0 0 12px; border-radius: 18px; background: var(--surface); border: 1px solid var(--line); text-align: left; color: var(--ink); }
+.prog-card b { display: block; font-size: 15px; }
+.prog-card small { color: var(--muted); font-size: 12px; }
+.prog-card > span:nth-child(2) { flex: 1; }
+.pc-lv, .lv-code { flex: none; width: 42px; height: 42px; border-radius: 12px; display: grid; place-items: center; background: var(--accent); color: #fff; font: 800 15px var(--round); }
+body.dark .prog-card { background: rgba(255,255,255,.06); }
+.program .row.lvl { gap: 12px; }
+.program .row.lvl .lv-code { background: var(--accent-soft); color: var(--accent-ink); }
+.program .row.lvl.on { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); }
+.program .row.lvl.on .lv-code { background: var(--accent); color: #fff; }
+.chips.train { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.chip.big { display: flex; flex-direction: column; align-items: flex-start; text-align: left; padding: 10px 12px; border-radius: 14px; gap: 2px; }
+.chip.big small { font-size: 11px; opacity: .8; font-weight: 500; }
+.sits { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.sit { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 12px; border-radius: 16px; background: var(--surface); border: 1px solid var(--line); color: var(--ink); text-align: left; }
+.sit span { font-size: 24px; }
+.sit b { font-size: 14px; }
+.sit small { font-size: 11px; color: var(--muted); }
+.sit.on { border-color: var(--accent); box-shadow: inset 0 0 0 2px var(--accent); background: color-mix(in srgb, var(--accent) 12%, var(--surface)); }
+body.dark .sit { background: rgba(255,255,255,.06); }
+.program .btn.primary.wide { margin-top: 14px; }

@@ -4,6 +4,7 @@ import { listen, canListen, normalize } from './speech.js';
 import { schedule, isDue, today } from './srs.js';
 import { store } from './store.js';
 import { addXp } from './profile.js';
+import { prog, startIdx, catIdx } from './program.js';
 import { ICON_SPEAK } from './chat.js';
 
 const PRAISE = ['Skvělé!', 'Jde ti to!', 'Výborně!', 'Paráda!', 'Krásně!', 'Super!', 'Přesně tak!', 'Tak se to dělá!'];
@@ -32,22 +33,31 @@ export function startLesson(ctx) {
   const short = settings.lessonLen !== 'normal';
   const steps = [];
 
-  shuffle(words.filter(w => isDue(data[w.id]))).slice(0, short ? 5 : 10).forEach(w => steps.push({ type: 'review', w }));
+  // Můj program: úroveň (odkud kurz začíná) a co chci cvičit
+  const P = prog(lang), T = new Set(P.train), sIdx = startIdx(lang), tW = T.has('words');
+  shuffle(words.filter(w => isDue(data[w.id]))).slice(0, tW ? (short ? 5 : 10) : 3).forEach(w => steps.push({ type: 'review', w }));
 
   // moje uložené věty z překladače – nejvýš 2 k opakování
   const psrs = store.get('phrSrs.' + lang, {});
   shuffle(store.get('phrases.' + lang, []).filter(p => p && p.t && (!psrs[p.t] || isDue(psrs[p.t])))).slice(0, 2).forEach(p => steps.push({ type: 'phr', p }));
 
-  const perLesson = PACE[settings.pace]?.lesson ?? 3;
   // denní cíl je výzva, ne strop (Robert: klidně všechny lekce za den) – každá lekce přinese nová slova
-  const newLeft = perLesson;
-  // vybraná témata (Slovíčka → Co se chci učit); když jsou hotová, jde se dál podle kurzu
+  const perLesson = PACE[settings.pace]?.lesson ?? 3;
+  // vybrané situace / témata (Můj program, Slovíčka → Co se chci učit); když jsou hotová, jde se dál podle kurzu od mé úrovně
   const focus = store.get('focus.' + lang, []);
   // lekce spuštěná z cesty kurzu = slova právě té lekce; hotová lekce se zopakuje
   if (ctx.cat && !words.some(w => w.cat === ctx.cat && !data[w.id])) shuffle(words.filter(w => w.cat === ctx.cat && !steps.some(s => s.w === w))).slice(0, short ? 6 : 10).forEach(w => steps.push({ type: 'review', w }));
   let freshPool = ctx.cat ? words.filter(w => !data[w.id] && w.cat === ctx.cat) : words.filter(w => !data[w.id] && focus.includes(w.cat));
+  if (!freshPool.length && !ctx.cat) freshPool = words.filter(w => !data[w.id] && catIdx(lang, w.cat) >= sIdx);
   if (!freshPool.length && !ctx.cat) freshPool = words.filter(w => !data[w.id]);
-  const fresh = freshPool.slice(0, Math.min(perLesson, newLeft));
+  const learned = words.filter(w => data[w.id]?.reps > 0);
+  // slova nižších úrovní beru jako známá – pokročilý nemusí znovu přes pozdravy, aby mohl skládat věty
+  const assumed = sIdx ? words.filter(w => catIdx(lang, w.cat) < sIdx) : [];
+  let fresh = freshPool.slice(0, perLesson);
+  if (!tW && !ctx.cat) { // jen věty: nová slova jen tehdy, když bez nich není z čeho skládat
+    const k0 = knownTokens(lang, [...learned, ...assumed]);
+    fresh = SENTENCES[lang].filter(s => coverage(s, k0, lang) === 1).length >= 6 ? [] : fresh.slice(0, 2);
+  }
   // rozjeté lekce kurzu = okruhy, ze kterých už něco umím (nebo se právě začínají)
   const started = new Set(words.filter(w => data[w.id]).map(w => w.cat));
   const shownGram = new Set();
@@ -56,22 +66,23 @@ export function startLesson(ctx) {
     steps.push({ type: 'intro', w });
   });
   fresh.forEach(w => started.add(w.cat));
-  const learned = words.filter(w => data[w.id]?.reps > 0);
-  const picPool = [...fresh, ...shuffle(learned)].filter(w => w.pic).slice(0, short ? 3 : 5);
-  shuffle(picPool).forEach(w => steps.push({ type: 'pic', w }));
+  if (tW) shuffle([...fresh, ...shuffle(learned)].filter(w => w.pic).slice(0, short ? 3 : 5)).forEach(w => steps.push({ type: 'pic', w }));
 
-  // věty jen takové, jejichž slova už znám (naučená + dnešní nová); jinak by skládání bylo hádání
-  const known = knownTokens(lang, [...learned, ...fresh]);
-  const nBuild = short ? 1 : 2;
+  // věty jen takové, jejichž slova už znám (naučená + dnešní nová + nižší úrovně); jinak by skládání bylo hádání
+  const known = knownTokens(lang, [...learned, ...fresh, ...assumed]);
   const okS = SENTENCES[lang].filter(s => coverage(s, known, lang) === 1);
-  const freshCats = new Set([...fresh.map(w => w.cat), ...(ctx.cat ? [ctx.cat] : [])]);
+  const freshCats = new Set([...fresh.map(w => w.cat), ...(ctx.cat ? [ctx.cat] : []), ...focus]);
   // věty k opakování (opakování s rozestupy jako u slovíček) – přijdou hned po nových větách
   const ss = store.get('sentSrs.' + lang, {});
   const dueS = shuffle(okS.filter(s => isDue(ss[s.t]))).slice(0, short ? 2 : 3);
-  const rest = [...shuffle(okS.filter(s => s.unit && freshCats.has(s.unit))), ...shuffle(okS.filter(s => !(s.unit && freshCats.has(s.unit))))].filter(s => !dueS.includes(s));
-  const sents = [...rest.slice(0, nBuild), ...dueS, ...rest.slice(nBuild)];
+  const tier = s => s.unit && freshCats.has(s.unit) ? 0 : catIdx(lang, s.unit) >= sIdx - 8 ? 1 : 2; // nejdřív aktuální témata, pak věty mé úrovně
+  const rest = shuffle(okS.filter(s => !dueS.includes(s))).sort((x, y) => tier(x) - tier(y));
+  const B = T.has('build'), nB = B ? (tW ? (short ? 1 : 2) : (short ? 4 : 6)) : 0;
+  const sents = [...rest.slice(0, nB), ...dueS, ...rest.slice(nB)];
   L_known = known;
-  const kinds = ['build', ...(nBuild > 1 ? ['build'] : []), ...dueS.map(() => 'build'), 'choose', 'hear', 'shadow'];
+  const kinds = [...Array(nB).fill('build'), ...dueS.map(() => B ? 'build' : T.has('listen') ? 'hear' : 'choose'),
+    ...(B ? ['choose', ...(tW ? [] : ['choose'])] : []), ...(T.has('listen') ? ['hear', ...(tW ? [] : ['hear'])] : []), ...(T.has('speak') ? ['shadow', ...(tW ? [] : ['shadow'])] : [])];
+  if (!B && !T.has('listen') && !T.has('speak')) kinds.length = 0;
   kinds.slice(0, sents.length).forEach((type, k) => steps.push({ type, s: sents[k], rev: dueS.includes(sents[k]) }));
 
   if (steps.length) steps.unshift({ type: 'coach' });

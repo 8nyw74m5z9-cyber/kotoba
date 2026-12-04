@@ -8,10 +8,11 @@ import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, ad
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus, dueSentences } from './lesson.js';
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
 import { renderSounds, soundsAct } from './sounds.js';
+import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice } from './practice.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 36';
+export const VERSION = '4. 12. – 37';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -91,7 +92,7 @@ function go(tab) {
 function render() {
   view.className = 'view tab-' + S.tab;
   document.body.classList.toggle('focus', S.tab === 'lesson' || S.tab === 'welcome');
-  ({ home: renderHome, cards: renderCards, kana: renderKana, listen: renderListen, sounds: () => renderSounds(soundsCtx()), garden: renderGarden, chat: () => renderChat(chatCtx()), settings: renderSettings, profile: renderProfile, lesson: renderLesson, welcome: () => { renderWelcome(); bindWelcome(); }, translate: renderTranslate })[S.tab]();
+  ({ home: renderHome, cards: renderCards, kana: renderKana, listen: renderListen, sounds: () => renderSounds(soundsCtx()), garden: renderGarden, chat: () => renderChat(chatCtx()), settings: renderSettings, profile: renderProfile, lesson: renderLesson, program: () => renderProgram(view, S.lang), welcome: () => { renderWelcome(); bindWelcome(); }, translate: renderTranslate })[S.tab]();
 }
 
 function toast(text) {
@@ -151,7 +152,7 @@ function renderHome() {
   const ringP = Math.min(100, Math.round(learnedToday / goal * 100));
   const ringTxt = goalDone ? '✓' : `${learnedToday}/${goal}`;
   const cats = CATS[S.lang], unitPct = c => { const ws = words.filter(w => w.cat === c); return ws.filter(w => data[w.id]?.reps > 0).length / ws.length; };
-  const curI = Math.max(0, cats.findIndex(c => unitPct(c) < 1));
+  const sI = startIdx(S.lang), curI = Math.max(0, cats.findIndex((c, i) => i >= sI && unitPct(c) < 1));
   const cheer = goalDone ? `Denní výzva splněna${voc ? ', ' + voc : ''}! Můžeš se učit dál – každá další lekce přinese nová slova.`
     : days === 0 ? `Vítej${voc ? ', ' + voc : ''}! Začneme úplně v klidu – jen pár slovíček.`
     : n >= 2 ? `${voc ? voc + ', už' : 'Už'} ${n} ${n <= 4 ? 'dny' : 'dní'} v řadě – to je krása.` : `Pár minut denně stačí${voc ? ', ' + voc : ''}. Do toho!`;
@@ -165,6 +166,7 @@ function renderHome() {
         <button class="hero-go ${done ? 'done' : ''}" data-a="lesson">${done ? 'Další lekce' : 'Začít lekci'}<small>${focus().length ? esc(focus().join(', ')) : `${curI + 1}. ${esc(cats[curI] || '')}`} · ${S.settings.lessonLen === 'normal' ? '~10 min' : '~5 min'}</small></button>
       </div>
     </div>
+    <button class="prog-card" data-a="go" data-t="program"><span class="pc-lv">${prog(S.lang).level}</span><span><b>Můj program</b><small>${focus().length ? 'Situace: ' + esc(focus().slice(0, 3).join(', ')) + (focus().length > 3 ? '…' : '') : 'Úroveň, co cvičit, situace (hotel, město…)'}</small></span><span class="chev">›</span></button>
     <div class="course-strip-head"><b>Lekce kurzu</b><button class="link" data-a="allunits">Všechny lekce ›</button></div>
     <div class="course-strip">${cats.slice(Math.max(0, curI - 1), curI + 6).map(c => { const i = cats.indexOf(c), p = Math.round(unitPct(c) * 100), ws = words.filter(w => w.cat === c);
       return `<button class="cs ${i === curI ? 'cur' : p >= 100 ? 'full' : ''}" data-a="lesson" data-cat="${esc(c)}"><span class="cs-ic">${esc(ws.find(w => w.pic)?.pic || '★')}</span><b>${i + 1}. ${esc(c)}</b><span class="bar"><i style="width:${p}%"></i></span><small>${i === curI ? 'Tady jsi · ' : ''}${p} %</small></button>`; }).join('')}</div>
@@ -264,6 +266,7 @@ function renderCards() {
         ${CATS[S.lang].map(c => `<button class="row" data-a="start" data-cat="${esc(c)}"><span><b>${CATS[S.lang].indexOf(c) + 1}. ${esc(c)}</b><small>${buildQueue(c).length} karet připraveno</small></span><span class="chev">›</span></button>`).join('')}
       </div>
       <h3 class="section">Co se chci učit v denní lekci</h3>
+      <button class="btn soft wide" data-a="go" data-t="program">🎯 Můj program – úroveň, co cvičit, situace</button>
       <p class="muted small">Vyber témata – nová slovíčka v denní lekci pak budou jen z nich. Když nic nevybereš, jde se postupně podle kurzu.</p>
       <div class="chips focus">${CATS[S.lang].map(c => `<button class="chip ${focus().includes(c) ? 'on' : ''}" data-a="focus" data-cat="${esc(c)}">${esc(c)}</button>`).join('')}</div>
       <h3 class="section">Gramatika k lekcím</h3>
@@ -898,6 +901,10 @@ const ACTIONS = {
   go: el => go(el.dataset.t),
   start: el => startSession(el.dataset.cat),
   lesson: el => { startLesson({ ...lessonCtx(), cat: el?.dataset?.cat || '' }); go('lesson'); },
+  prlevel: el => { programAct('prlevel', el, S.lang); renderProgram(view, S.lang); toast('Úroveň ' + el.dataset.v + ' – lekce se přizpůsobí'); },
+  prtrain: el => { if (!programAct('prtrain', el, S.lang)) return toast('Aspoň jedna věc musí zůstat zapnutá'); renderProgram(view, S.lang); },
+  prsit: el => { programAct('prsit', el, S.lang); renderProgram(view, S.lang); },
+  prclear: el => { programAct('prclear', el, S.lang); renderProgram(view, S.lang); },
   allunits: () => document.getElementById('all-units')?.scrollIntoView({ behavior: 'smooth' }),
   game: el => { S.lis.mode = el.dataset.v; S.lis.q = null; go('listen'); },
   flip: () => { if (!S.sess.flipped) { S.sess.flipped = true; render(); if (S.sess.dir === 'bw' && S.settings.autoSpeak) sayWord(L().words.find(w => w.id === S.sess.queue[0])); } },
