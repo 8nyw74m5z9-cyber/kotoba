@@ -1,6 +1,7 @@
 // Úroveň, body, motivy a sdílení výsledků.
 import { LANGS, KANA } from './data.js';
 import { store, profiles } from './store.js';
+import { today } from './srs.js';
 
 export const AVATARS = ['pom', '🦊', '🐼', '🐱', '🐰', '🐻', '🐨', '🦉', '🐧', '🐢', '🦄', '🌸', '🌻', '🍀', '⭐', '🌙', '🍓'];
 
@@ -76,7 +77,16 @@ export function addXp(lang, n) {
   const xp = store.get('xp', { en: 0, ja: 0 });
   xp[lang] = (xp[lang] || 0) + n;
   store.set('xp', xp);
+  logHist(lang, 'xp', n);
   xpHook?.(n);
+}
+// denní historie pro týdenní přehled: hist = { den: { en: { xp, nw, ok, bad }, ja: {…} } }, drží 70 dní
+export function logHist(lang, k, n = 1) {
+  const h = store.get('hist', {}), d = today(), r = ((h[d] ||= {})[lang] ||= {});
+  r[k] = (r[k] || 0) + n;
+  const cut = d - 70 * 864e5;
+  for (const x of Object.keys(h)) if (+x < cut) delete h[x];
+  store.set('hist', h);
 }
 const PLANTS = ['Semínko 🌱', 'Klíček 🌿', 'Lísteček 🍃', 'Poupě 🌷', 'Kvítek 🌸', 'Kytička 💐', 'Keřík 🌳', 'Strom 🌲', 'Sakura 🌸✨', 'Mistr 🏯'];
 export function xpLevel(xp) {

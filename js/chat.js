@@ -1,5 +1,7 @@
 ﻿// Konverzace s AI asistentem (Claude) – psaním i hlasem. Volá Anthropic API přímo z telefonu s vlastním klíčem.
-import { SCENARIOS } from './data.js';
+import { SCENARIOS, ROLEPLAYS } from './data.js';
+import { prog } from './program.js';
+import { store as gstore } from './store.js';
 import { listen, canListen } from './speech.js';
 
 const SDK_URL = '../vendor/anthropic-sdk.js'; // knihovna přímo v aplikaci (verze 1.17.0), ne z cizího serveru
@@ -17,10 +19,13 @@ export function assistant(settings, lang) {
 
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
+const LEVEL_EN = { A1: 'a beginner (around A1)', A2: 'an elementary learner (around A2)', B1: 'an intermediate learner (around B1)', B2: 'an upper-intermediate learner (around B2)' };
+const findSc = id => ROLEPLAYS.find(s => s.id === id) || SCENARIOS.find(s => s.id === id) || SCENARIOS[0];
 function systemPrompt(lang, state, who) {
   const sc = state.scenario === 'custom'
     ? { name: state.topic || 'Free conversation', desc: 'topic chosen by the learner' }
-    : SCENARIOS.find(s => s.id === state.scenario) || SCENARIOS[0];
+    : findSc(state.scenario);
+  const lvl = prog(lang).level || 'A1';
   const ja = lang === 'ja';
   const a = who.asst;
   const learner = who.name
@@ -28,29 +33,30 @@ function systemPrompt(lang, state, who) {
     : '';
   const lg = who.g === 'f' ? 'The learner is a woman – use feminine Czech forms for her (e.g. "udělala jsi").'
     : who.g === 'm' ? 'The learner is a man – use masculine Czech forms for him (e.g. "udělal jsi").' : '';
-  return `You are ${a.name}, a ${a.g === 'm' ? 'man' : 'woman'} – a warm, patient ${LANG_NAME[lang]} conversation partner for a Czech native speaker who is a beginner (around A1${ja ? ', still learning hiragana and katakana' : ''}). When you speak Czech, use ${a.g === 'm' ? 'masculine' : 'feminine'} forms about yourself (e.g. "${a.g === 'm' ? 'rád' : 'ráda'}") and address the learner informally (tykání). ${learner} ${lg}
+  return `You are ${a.name}, a ${a.g === 'm' ? 'man' : 'woman'} – a warm, patient ${LANG_NAME[lang]} conversation partner for a Czech native speaker who is ${LEVEL_EN[lvl] || LEVEL_EN.A1}${ja && lvl === 'A1' ? ', still learning hiragana and katakana' : ''}. Match your vocabulary and grammar to that level. When you speak Czech, use ${a.g === 'm' ? 'masculine' : 'feminine'} forms about yourself (e.g. "${a.g === 'm' ? 'rád' : 'ráda'}") and address the learner informally (tykání). ${learner} ${lg}
 The learner is shy, so be encouraging and never make them feel bad about mistakes.
 
-Topic: "${sc.name}" (${sc.desc}). Play a fitting role in it (waiter, clerk, passer-by, new friend...) and keep the conversation going with a simple question at the end of most replies.
+${sc.task ? `ROLE-PLAY. You are: ${sc.role}. Stay fully in this role and start the scene naturally (greet the learner as your character would). The learner's task (in Czech): "${sc.task}". Do not do the task for them – react realistically, ask what your character would ask, and let them reach the goal step by step. When the learner has fulfilled the whole task, add one last line starting with SPLNĚNO: followed by a short Czech evaluation – what went well and one or two concrete things to improve.` : `Topic: "${sc.name}" (${sc.desc}). Play a fitting role in it (waiter, clerk, passer-by, new friend...) and keep the conversation going with a simple question at the end of most replies.`}
 
 Language quality matters most: use only correct, natural, standard ${LANG_NAME[lang]} that a native speaker would really say. Corrections must be accurate; if something the learner said is acceptable, do not invent a mistake.
 
 Write your reply in this exact format, each marker at the start of its own line:
-OPRAVA: <only if the learner's last message in ${LANG_NAME[lang]} had a mistake: the corrected sentence, then " — " and a one-sentence explanation in Czech. Omit this line entirely when there is no mistake.>
+OPRAVA: <only if the learner's last message in ${LANG_NAME[lang]} had a mistake: the corrected sentence, then " — " and a short explanation in Czech: what was wrong and WHY (the rule behind it, e.g. which tense or particle and when it is used). Omit this line entirely when there is no mistake.>
 <your reply in ${LANG_NAME[lang]}: 1–2 short sentences, beginner vocabulary${ja ? ', polite です/ます form, written in hiragana and katakana only (no kanji), words separated by spaces' : ''}>
 ${ja ? 'ROMAJI: <the same reply in Hepburn romaji>\n' : ''}PŘEKLAD: <Czech translation of your reply>
 
-If the learner writes in Czech, show them how to say it in ${LANG_NAME[lang]} in the OPRAVA line, then continue. Messages may come from speech recognition, so ignore missing punctuation and obvious recognition slips. Do not use markdown, emoji lists or headings. Use no other markers.`;
+If the learner writes in Czech, show them how to say it in ${LANG_NAME[lang]} in the OPRAVA line, then continue. Messages may come from speech recognition, so ignore missing punctuation and obvious recognition slips. Do not use markdown, emoji lists or headings. Use no other markers${sc.task ? ' except the final SPLNĚNO line' : ''}.`;
 }
 
 function parse(text) {
-  const out = { fix: '', reply: [], ro: '', cz: '' };
+  const out = { fix: '', reply: [], ro: '', cz: '', done: '' };
   for (const raw of text.split('\n')) {
     const line = raw.trim();
     if (!line) continue;
     if (/^OPRAVA:/i.test(line)) out.fix = line.replace(/^OPRAVA:\s*/i, '');
     else if (/^ROMAJI:/i.test(line)) out.ro = line.replace(/^ROMAJI:\s*/i, '');
     else if (/^P[ŘR]EKLAD:/i.test(line)) out.cz = line.replace(/^P[ŘR]EKLAD:\s*/i, '');
+    else if (/^SPLN[ĚE]NO:/i.test(line)) out.done = line.replace(/^SPLN[ĚE]NO:\s*/i, '');
     else out.reply.push(line);
   }
   out.reply = out.reply.join(' ');
@@ -58,6 +64,7 @@ function parse(text) {
 }
 
 function bubble(m, i) {
+  if (m.hidden) return '';
   if (m.role === 'user') return `<div class="msg me">${esc(m.content)}</div>`;
   const p = parse(m.content);
   return `<div class="msg ai">
@@ -65,6 +72,7 @@ function bubble(m, i) {
     <div class="reply">${esc(p.reply)}</div>
     ${p.ro ? `<div class="ro">${esc(p.ro)}</div>` : ''}
     ${p.cz ? `<details class="trans"><summary>Překlad</summary>${esc(p.cz)}</details>` : ''}
+    ${p.done ? `<div class="rp-done"><b>✅ Úkol splněn</b><p>${esc(p.done)}</p></div>` : ''}
     <button class="icon-btn small" data-c="say" data-i="${i}" aria-label="Přehrát">${ICON_SPEAK}</button>
   </div>`;
 }
@@ -98,6 +106,10 @@ export function renderChat(ctx) {
       <p class="eyebrow">Konverzace</p>
       <div class="asst"><span class="asst-av">${asst.icon}</span><div><h1>${esc(asst.name)}</h1>
         <p class="muted">${who.voc ? esc(who.voc) + ', o' : 'O'} čem si dnes popovídáme? Můžeš psát, nebo mluvit 🎤.</p></div></div>
+      <h3 class="section">Hrané situace s úkolem</h3>
+      <p class="muted small">${esc(asst.name)} hraje roli (recepční, číšník, policista…) a ty máš splnit úkol. Na konci dostaneš zhodnocení. Úroveň řeči podle Můj program: <b>${esc(prog(lang).level)}</b>.</p>
+      <div class="list">${ROLEPLAYS.map(s => `<button class="row" data-c="pick" data-id="${s.id}"><span class="dpic">${s.icon}</span><span class="dmain"><b>${esc(s.name)}</b><small>${esc(s.task)}</small></span><span class="chev">›</span></button>`).join('')}</div>
+      <h3 class="section">Volné povídání</h3>
       <div class="list">${SCENARIOS.map(s => `
         <button class="row" data-c="pick" data-id="${s.id}"><span class="dpic">${s.icon}</span><span class="dmain"><b>${s.name}</b><small>${s.desc}</small></span><span class="chev">›</span></button>`).join('')}
         <div class="row custom"><span class="dpic">✏️</span><input id="topicIn" maxlength="80" placeholder="Vlastní téma, např. „u kadeřníka“"><button class="btn soft small" data-c="custom">Začít</button></div>
@@ -107,11 +119,12 @@ export function renderChat(ctx) {
     return;
   }
 
-  const sc = state.scenario === 'custom' ? { name: state.topic, icon: '✏️' } : SCENARIOS.find(s => s.id === state.scenario) || SCENARIOS[0];
+  const sc = state.scenario === 'custom' ? { name: state.topic, icon: '✏️' } : findSc(state.scenario);
   const vs = voice.on ? voice.state : '';
   view.innerHTML = `<section class="page chat">
     <div class="chat-head"><div><p class="eyebrow">${asst.icon} ${esc(asst.name)}</p><h2>${esc(sc.name)}</h2></div>
       <button class="btn ghost small" data-c="reset">Jiné téma</button></div>
+    ${sc.task ? `<div class="rp-task"><b>🎯 Úkol:</b> ${esc(sc.task)}</div>` : ''}
     <div class="msgs" id="msgs">${state.msgs.map(bubble).join('') || `<p class="hint">Napiš nebo řekni první větu – klidně česky, ${esc(asst.name)} ti poradí, jak to říct.</p>`}</div>
     ${canListen() ? `<button class="voice-bar ${voice.on ? 'on' : ''} ${vs}" data-c="voice">
       <span class="pulse">${ICON_MIC}</span><span>${voice.on ? (VOICE_LABEL[vs] || 'Hlasový rozhovor zapnutý') + ' · klepni pro konec' : 'Mluvit hlasem (bez psaní)'}</span></button>` : ''}
@@ -126,11 +139,12 @@ export function renderChat(ctx) {
   const stillHere = () => view.querySelector('#msgs') === msgs;
   const setVoice = st => { voice.state = st; const b = view.querySelector('.voice-bar'); if (b && voice.on) { b.className = `voice-bar on ${st}`; b.lastElementChild.textContent = (VOICE_LABEL[st] || '') + ' · klepni pro konec'; } };
 
-  async function send(text) {
+  async function send(text, hidden = false) {
     if (!text || busy) return;
-    state.msgs.push({ role: 'user', content: text });
+    state.msgs.push(hidden ? { role: 'user', content: text, hidden: true } : { role: 'user', content: text });
     save();
     msgs.querySelector('.hint')?.remove();
+    state.started = true;
     msgs.insertAdjacentHTML('beforeend', bubble(state.msgs.at(-1)) + '<div class="msg ai live"><span class="dots"><i></i><i></i><i></i></span></div>');
     msgs.scrollTop = msgs.scrollHeight;
     const live = msgs.querySelector('.live');
@@ -145,6 +159,8 @@ export function renderChat(ctx) {
       save();
       live.outerHTML = bubble(state.msgs.at(-1), state.msgs.length - 1);
       const p = parse(reply);
+      // opravy si pamatuju pro Slabá místa
+      if (p.fix && !hidden) { const k = 'fixes.' + lang, f = gstore.get(k, []); f.unshift({ said: text, fix: p.fix, at: Date.now() }); gstore.set(k, f.slice(0, 40)); }
       if (voice.on) { setVoice('speak'); await talk(p.reply); if (voice.on && stillHere()) voiceTurn(); }
       else if (settings.autoSpeak) talk(p.reply);
     } catch (err) {
@@ -169,6 +185,9 @@ export function renderChat(ctx) {
     if (!alts.length) { voice.on = false; renderChat(ctx); return; } // ticho → hlasový režim se vypne
     await send(alts[0]);
   }
+
+  // hraná situace: první slovo má postava (recepční, číšník…)
+  if (sc.task && !state.msgs.length && !busy) send('(Začni scénu – pozdrav mě jako tvoje postava.)', true);
 
   view.querySelector('#composer').onsubmit = e => {
     e.preventDefault();

@@ -4,6 +4,7 @@ import { speak, canListen, listen, normalize, voicesFor, voiceGender, voicesRead
 import { renderChat, ICON_SPEAK, translate, assistant } from './chat.js';
 import { store, profiles } from './store.js';
 import { startSync, pairWith, listenForPair, stopPairing, myCode, pairs, unpair, online, pushNow } from './sync.js';
+import { logHist } from './profile.js';
 import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, addXp, onXp, langStats, activeDays, shareLink, importShared, friendStats, cleanSnap, weekStart, weekLessons } from './profile.js';
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus, dueSentences } from './lesson.js';
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
@@ -11,13 +12,15 @@ import { renderSounds, soundsAct } from './sounds.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice, focusTense } from './practice.js';
 import { weakList, weakWords, weakSentences } from './weak.js';
+import { renderWeek } from './week.js';
+import { renderPlacement } from './placement.js';
 import { explainHTML, basicsList } from './grammarinfo.js';
 import { verbBox } from './verbs.js';
 import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 46';
+export const VERSION = '4. 12. – 47';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -51,7 +54,7 @@ function newToday() {
   const n = store.get('new.' + S.lang, { day: 0, n: 0 });
   return n.day === today() ? n.n : 0;
 }
-function addNewToday() { store.set('new.' + S.lang, { day: today(), n: newToday() + 1 }); }
+function addNewToday() { store.set('new.' + S.lang, { day: today(), n: newToday() + 1 }); logHist(S.lang, 'nw'); }
 
 function markActive() {
   const days = store.get('days', []);
@@ -97,7 +100,7 @@ function go(tab) {
 function render() {
   view.className = 'view tab-' + S.tab;
   document.body.classList.toggle('focus', S.tab === 'lesson' || S.tab === 'welcome');
-  ({ home: renderHome, cards: renderCards, kana: renderKana, listen: renderListen, sounds: () => renderSounds(soundsCtx()), garden: renderGarden, chat: () => renderChat(chatCtx()), settings: renderSettings, profile: renderProfile, lesson: renderLesson, program: () => renderProgram(view, S.lang), welcome: () => { renderWelcome(); bindWelcome(); }, translate: renderTranslate })[S.tab]();
+  ({ home: renderHome, cards: renderCards, kana: renderKana, listen: renderListen, sounds: () => renderSounds(soundsCtx()), garden: renderGarden, chat: () => renderChat(chatCtx()), settings: renderSettings, profile: renderProfile, lesson: renderLesson, program: () => renderProgram(view, S.lang), week: () => renderWeek(view, S.lang), placement: () => renderPlacement(view, S.lang, { go, toast }), welcome: () => { renderWelcome(); bindWelcome(); }, translate: renderTranslate })[S.tab]();
 }
 
 function toast(text) {
@@ -172,6 +175,7 @@ function renderHome() {
       </div>
     </div>
     <button class="prog-card" data-a="go" data-t="program"><span class="pc-lv">${prog(S.lang).level}</span><span><b>Můj program</b><small>${focus().length ? 'Situace: ' + esc(focus().slice(0, 3).join(', ')) + (focus().length > 3 ? '…' : '') : 'Úroveň, co cvičit, situace (hotel, město…)'}</small></span><span class="chev">›</span></button>
+    <button class="prog-card week-card" data-a="go" data-t="week"><span class="pc-lv">📈</span><span><b>Můj týden</b><small>Body, nová slova, úspěšnost a na co se zaměřit</small></span><span class="chev">›</span></button>
     <div class="course-strip-head"><b>Lekce kurzu</b><button class="link" data-a="allunits">Všechny lekce ›</button></div>
     <div class="course-strip">${cats.slice(Math.max(0, curI - 1), curI + 6).map(c => { const i = cats.indexOf(c), p = Math.round(unitPct(c) * 100), ws = words.filter(w => w.cat === c);
       return `<button class="cs ${i === curI ? 'cur' : p >= 100 ? 'full' : ''}" data-a="lesson" data-cat="${esc(c)}"><span class="cs-ic">${esc(ws.find(w => w.pic)?.pic || '★')}</span><b>${i + 1}. ${esc(c)}</b><span class="bar"><i style="width:${p}%"></i></span><small>${i === curI ? 'Tady jsi · ' : ''}${p} %</small></button>`; }).join('')}</div>
@@ -289,7 +293,8 @@ function renderWeakPage() {
     ...weakList(lang, 'irr').map(([k, r, n]) => [`Nepravidelné sloveso ${k}`, r, n, '']),
     ...weakList(lang, 'fill').map(([k, r, n]) => [`Malé slovo „${k}“`, r, n, '']),
   ].sort((a, b) => b[1] - a[1]).slice(0, 12);
-  const empty = !ww.length && !ws.length && !gram.length;
+  const fixes = store.get('fixes.' + lang, []).slice(0, 10);
+  const empty = !ww.length && !ws.length && !gram.length && !fixes.length;
   view.innerHTML = `<section class="page weak-page">
     <p class="eyebrow">Učivo</p><h1>Slabá místa</h1>${subSeg()}
     <p class="muted">Co ti zatím nejde. Denní lekce sem sama sahá – slabá slova do ní přidávám a správnou odpovědí z přehledu mizí.</p>
@@ -297,6 +302,7 @@ function renderWeakPage() {
     ${ww.length || ws.length ? `<button class="btn primary wide" data-a="weaklesson">Lekce jen na slabá místa ➜</button>` : ''}
     ${ww.length ? `<h3 class="section">Slovíčka</h3><div class="list">${ww.map(([w, n]) => `<button class="row" data-a="sayid" data-id="${w.id}"><span class="dpic">${w.pic || ''}</span><span class="dmain"><b>${esc(w.t)}</b>${lang === 'ja' ? `<small>${esc(w.kana)} · ${esc(w.ro)}</small>` : ''}</span><span class="cz">${esc(w.cz)} <i class="miss">${'●'.repeat(n)}</i></span></button>`).join('')}</div>` : ''}
     ${ws.length ? `<h3 class="section">Věty</h3><div class="list">${ws.map(([x, n]) => `<div class="row static"><span class="dmain"><b>${esc(x.t)}</b><small>${esc(x.cz)}</small></span><span class="cz"><i class="miss">${'●'.repeat(Math.min(5, n))}</i></span></div>`).join('')}</div>` : ''}
+    ${fixes.length ? `<h3 class="section">Opravy z rozhovorů</h3><div class="list">${fixes.map(f => `<div class="row static"><span class="dmain"><small>Napsal/a jsi: ${esc(f.said)}</small><b>${esc(f.fix)}</b></span></div>`).join('')}</div>` : ''}
     ${gram.length ? `<h3 class="section">Gramatika</h3><div class="list">${gram.map(([n, r, c, b]) => `<div class="row static wrow"><span class="dmain"><b>${esc(n)}</b><small>${Math.round(r * 100)} % chyb · ${c}× špatně</small>${bar(r)}</span>${b}</div>`).join('')}</div>` : ''}`}
   </section>`;
 }
@@ -987,6 +993,8 @@ const ACTIONS = {
   prlevel: el => { programAct('prlevel', el, S.lang); renderProgram(view, S.lang); toast('Úroveň ' + el.dataset.v + ' – lekce se přizpůsobí'); },
   prtrain: el => { if (!programAct('prtrain', el, S.lang)) return toast('Aspoň jedna věc musí zůstat zapnutá'); renderProgram(view, S.lang); },
   prsit: el => { programAct('prsit', el, S.lang); renderProgram(view, S.lang); },
+  prsm: el => { programAct('prsm', el, S.lang); renderProgram(view, S.lang); },
+  weakgo: () => { S.cardsSub = 'weak'; go('cards'); },
   prclear: el => { programAct('prclear', el, S.lang); renderProgram(view, S.lang); },
   csub: el => { S.cardsSub = el.dataset.v; renderCards(); },
   allunits: () => document.getElementById('all-units')?.scrollIntoView({ behavior: 'smooth' }),

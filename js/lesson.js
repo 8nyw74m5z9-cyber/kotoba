@@ -3,7 +3,7 @@ import { LANGS, SENTENCES, GRAMMAR } from './data.js';
 import { listen, canListen, normalize } from './speech.js';
 import { schedule, isDue, today } from './srs.js';
 import { store } from './store.js';
-import { addXp } from './profile.js';
+import { addXp, logHist } from './profile.js';
 import { prog, startIdx, catIdx } from './program.js';
 import { ICON_SPEAK } from './chat.js';
 import { verbBox } from './verbs.js';
@@ -113,6 +113,8 @@ export function startLesson(ctx) {
   const kinds = [...Array(nB).fill('build'), ...dueS.map(() => B ? 'build' : T.has('listen') ? 'hear' : 'choose'),
     ...(B ? ['choose', ...(tW ? [] : ['choose'])] : []), ...(T.has('listen') ? ['hear', ...(tW ? [] : ['hear'])] : []), ...(T.has('speak') ? ['shadow', ...(tW ? [] : ['shadow'])] : [])];
   if (!B && !T.has('listen') && !T.has('speak')) kinds.length = 0;
+  // Můj program → Jak chci věty: Psát celé = místo skládání z dílků psaní
+  if (P.sentMode === 'write') kinds.forEach((k, i) => { if (k === 'build') kinds[i] = 'write'; });
   kinds.slice(0, sents.length).forEach((type, k) => steps.push({ type, s: sents[k], rev: dueS.includes(sents[k]) }));
   // psaní vět – kratší věty, které ještě v lekci nebyly
   if (WR) { const usedS = new Set(sents.slice(0, kinds.length)); const pool = [...dueS.filter(s => !usedS.has(s)), ...rest.filter(s => !usedS.has(s) && s.tokens.length <= 8)], nW = tW ? (short ? 1 : 2) : (short ? 3 : 5);
@@ -322,6 +324,7 @@ function feedback(ok) {
   L.answered = true; L.ok = ok;
   const cur = L.steps[L.i]; if (cur?.w) L.ctx.noteAnswer?.(cur.w.id, ok);
   if (cur?.s && ['build', 'choose', 'hear', 'write', 'dict'].includes(cur.type)) noteSent(cur.s, ok && !cur.hint);
+  if (cur?.s && !cur.w) logHist(L.ctx.lang, ok ? 'ok' : 'bad');
   if (ok) { L.right++; award(3); L.msg = L.ctx.lang === 'ja' && Math.random() < 0.35 ? pick(PRAISE_JA) : pick(PRAISE); }
   else { award(1); L.msg = pick(COMFORT); if (cur?.w) L.miss.push(cur.w); if (cur?.s) L.missS.push(cur.s); }
 }
@@ -429,6 +432,7 @@ export function renderLesson() {
         ${sent ? coachBubble(`<p class="small">Rozbor věty:</p>${glossHtml(st.s.tokens, lang)}${sentNote(st.s, lang)}`, L.ctx) : tipBox(st.w) + verbBox(st.w, lang, true)}${next}`
       : `<input id="wIn" class="type-in" type="text" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" lang="${lang === 'ja' ? 'ja' : 'en'}" placeholder="${esc(typePlaceholder(lang, sent))}">
         ${hintTxt ? `<p class="muted center-text">Začíná: <b>${esc(hintText(hintTxt))}</b></p>` : ''}
+        ${sent && st.hint >= 2 ? `<div class="pool hint-pool">${(st.hp ||= shuffle([...st.s.tokens])).map(t => `<span class="tok">${esc(t)}</span>`).join('')}</div><p class="muted small center-text">Dílky věty – poskládej je v hlavě a napiš.</p>` : ''}
         <div class="two"><button class="btn soft" data-l="whint">💡 Nápověda</button><button class="btn primary" data-l="wcheck">Zkontrolovat</button></div>
         <button class="btn ghost small wide" data-l="wskip">Nevím – ukaž mi to</button>`}`;
   } else if (st.type === 'choose') {
@@ -514,6 +518,7 @@ function bind() {
         data[st.w.id] = schedule(null, 2);
         store.set('srs.' + lang, data);
         store.set('new.' + lang, { day: today(), n: newToday(lang) + 1 });
+        logHist(lang, 'nw');
       }
       award(3);
       L.i++; L.spoken = false; prepare(); return renderLesson();
@@ -579,4 +584,16 @@ function bindTyping() {
   inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); L.ctx.view.querySelector('[data-l="wcheck"]')?.click(); } };
   setTimeout(() => { try { inp.focus({ preventScroll: true }); } catch { } }, 60);
 }
-export { knownTokens, coverage, PART, glossHtml, tnorm, FREE_SET };
+// slovíčko, ze kterého token pochází (i v jiném tvaru) – pro čtení a furiganu
+export function wordOf(tok, lang) { const t = tnorm(tok, lang), m = glossIndex(lang); return m.get(t) || (lang === 'ja' && /^[おご]/.test(t) ? m.get(t.slice(1)) : null) || null; }
+// japonský token s kandži a furiganou (<ruby>), když to jde bezpečně odvodit ze slovíčka
+export function furigana(tok) {
+  if (tok.length < 2) return null; // jednoslabičné (ご = „po“, ne 五) raději bez kandži
+  const w = wordOf(tok, 'ja'); if (!w || !KJ.test(w.t)) return null;
+  const kana = (w.kana || '').replace(/ /g, ''), oku = (w.t.match(/[぀-ゟ]+$/) || [''])[0], kj = w.t.slice(0, w.t.length - oku.length);
+  if (/[぀-ヿ]/.test(kj)) return null; // kandži s kanou uprostřed (歯を磨く) – raději nechat kanou
+  const read = kana.slice(0, kana.length - oku.length);
+  if (!read || !tok.startsWith(read)) return null;
+  return { kj, read, rest: tok.slice(read.length) };
+}
+export { knownTokens, coverage, PART, glossHtml, tnorm, FREE_SET, glossOf };

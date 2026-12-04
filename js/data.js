@@ -367,6 +367,27 @@ export const SCENARIOS = [
   { id: 'doctor', name: 'U lékaře a v lékárně', desc: 'Co tě bolí, léky, jak dlouho', icon: '🩺' },
   { id: 'friends', name: 'S kamarády', desc: 'Plány na víkend, pozvání, domluva schůzky', icon: '🎉' },
 ];
+// Hrané situace s úkolem: AI hraje roli, ty máš splnit úkol; na konci zhodnocení (SPLNĚNO)
+export const ROLEPLAYS = [
+  { id: 'rp-hotel', icon: '🏨', name: 'Příjezd do hotelu', role: 'hotel receptionist', task: 'Ubytuj se: máš rezervaci na 3 noci, zeptej se na snídani a na wifi.' },
+  { id: 'rp-hotel2', icon: '🛎️', name: 'Problém na pokoji', role: 'hotel receptionist', task: 'Na pokoji nefunguje topení a chybí ručníky. Domluv nápravu nebo jiný pokoj.' },
+  { id: 'rp-rest', icon: '🍽️', name: 'Objednávka v restauraci', role: 'waiter', task: 'Objednej si jídlo a pití, řekni, že nejíš ořechy (alergie), a nakonec zaplať kartou.' },
+  { id: 'rp-way', icon: '🗺️', name: 'Cesta do muzea', role: 'friendly local passer-by', task: 'Zeptej se, jak se dostaneš do muzea, jak je to daleko a jestli tam jede autobus.' },
+  { id: 'rp-ticket', icon: '🚆', name: 'Lístek na vlak', role: 'ticket office clerk at a train station', task: 'Kup si zpáteční lístek na zítřejší ráno, zeptej se na nástupiště a jestli se přestupuje.' },
+  { id: 'rp-airport', icon: '✈️', name: 'Odbavení na letišti', role: 'airline check-in agent', task: 'Odbav se: máš jeden kufr, chceš místo u okna a zeptej se, kdy začíná nástup.' },
+  { id: 'rp-border', icon: '🛂', name: 'Pasová kontrola', role: 'immigration officer', task: 'Odpověz na otázky: účel cesty, jak dlouho zůstaneš, kde budeš bydlet.' },
+  { id: 'rp-shop', icon: '🛍️', name: 'Vrácení zboží', role: 'shop assistant', task: 'Chceš vrátit tričko, je malé. Máš účtenku. Vyměň ho za větší velikost.' },
+  { id: 'rp-market', icon: '🧺', name: 'Na trhu', role: 'market stall seller', task: 'Kup kilo jablek a kus sýra, zeptej se, jestli je to čerstvé, a zkus to trochu usmlouvat.' },
+  { id: 'rp-pharm', icon: '💊', name: 'V lékárně', role: 'pharmacist', task: 'Bolí tě hlava a v krku. Popiš to, zeptej se na lék a jak často ho brát.' },
+  { id: 'rp-doctor', icon: '🩺', name: 'U lékaře', role: 'doctor', task: 'Řekni, co tě bolí, od kdy, jestli máš horečku, a zeptej se, co máš dělat.' },
+  { id: 'rp-dentist', icon: '🦷', name: 'Objednání k zubaři', role: 'dental clinic receptionist on the phone', task: 'Bolí tě zub. Objednej se co nejdřív a domluv si čas, který ti vyhovuje.' },
+  { id: 'rp-police', icon: '👮', name: 'Ztracená peněženka', role: 'police officer', task: 'Nahlas, že ti ukradli peněženku: kde, kdy a co v ní bylo. Požádej o protokol.' },
+  { id: 'rp-garage', icon: '🔧', name: 'V autoservisu', role: 'car mechanic', task: 'Auto dělá divný zvuk a svítí kontrolka. Zeptej se, kolik bude oprava stát a kdy bude hotová.' },
+  { id: 'rp-flat', icon: '🏠', name: 'Prohlídka bytu', role: 'landlord showing a flat for rent', task: 'Zeptej se na nájem, energie, kauci a od kdy se můžeš nastěhovat.' },
+  { id: 'rp-job', icon: '💼', name: 'Pracovní pohovor', role: 'job interviewer', task: 'Představ se, řekni, co umíš a proč tě práce zajímá, a zeptej se na pracovní dobu.' },
+  { id: 'rp-date', icon: '🤝', name: 'Domluva schůzky', role: 'a friend', task: 'Domluv se s kamarádem na víkend: kdy, kde se sejdete a co budete dělat.' },
+  { id: 'rp-vet', icon: '🐾', name: 'U veterináře', role: 'veterinarian', task: 'Tvůj pes nejí a je unavený. Popiš to a zeptej se, co mu je a co máš dělat.' },
+];
 
 // ---- Věty pro denní lekci ----
 // Angličtina: "cz|věta"   Japonština: "cz|slova oddělená mezerou|romaji"

@@ -62,6 +62,11 @@ export function renderProgram(view, lang) {
     <div class="chips train">${TRAIN.map(([k, n, d]) => `<button class="chip big ${p.train.includes(k) ? 'on' : ''}" data-a="prtrain" data-v="${k}"><b>${n}</b><small>${d}</small></button>`).join('')}</div>
     <p class="muted small">Když vybereš jen Skládání vět, lekce bude skoro celá z vět. Aspoň jedna věc musí zůstat zapnutá.</p>
 
+    <h3 class="section">Jak chci věty</h3>
+    <div class="seg">${[['build', '🧩 Skládat z dílků'], ['write', '⌨️ Psát celé']].map(([v, n]) => `<button class="${(p.sentMode || 'build') === v ? 'on' : ''}" data-a="prsm" data-v="${v}">${n}</button>`).join('')}</div>
+    <p class="muted small">${p.sentMode === 'write' ? 'Věty v lekci napíšeš celé sám/sama. Dílky ukážu jen jako nápovědu (💡 podruhé).' : 'Věty skládáš z nabídnutých slov. Pár vět v lekci napíšeš i celých, když máš zapnuté Psaní.'}</p>
+    <button class="btn soft wide" data-a="go" data-t="placement">📝 Nevím, jakou mám úroveň – udělat test</button>
+
     <h3 class="section">3. Situace, na které se chci připravit</h3>
     <div class="sits">${SITUATIONS.map((s, i) => `<button class="sit ${sitOn(s) ? 'on' : ''}" data-a="prsit" data-i="${i}"><span>${s[0]}</span><b>${s[1]}</b><small>${s[2].length} lekc${s[2].length < 5 ? 'e' : 'í'}</small></button>`).join('')}</div>
     <p class="muted small">${focus.length ? `Nová slova teď beru z: ${esc(focus.join(', '))}.` : 'Nic nevybráno – jde se postupně podle kurzu od tvé úrovně.'}</p>
@@ -84,6 +89,7 @@ export function programAct(a, el, lang) {
     const on = units.every(c => f.includes(c));
     store.set('focus.' + lang, on ? f.filter(c => !units.includes(c)) : [...new Set([...f, ...units])]); return true;
   }
+  if (a === 'prsm') { p.sentMode = el.dataset.v; saveProg(lang, p); return true; }
   if (a === 'prclear') { store.set('focus.' + lang, []); return true; }
   return false;
 }

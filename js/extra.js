@@ -2,6 +2,9 @@
 import { SCENES, STORIES } from './scenes.js';
 import { KANA } from './data.js';
 import { checkTyped, enAnswers } from './typing.js';
+import { logHist } from './profile.js';
+import { TEXTS } from './texts.js';
+import { glossOf, furigana } from './lesson.js';
 
 let C = null;              // kontext z app.js
 const X = { scene: null, story: null, mist: null, write: null, duel: null };
@@ -16,6 +19,7 @@ const markDone = (kind, id) => { const d = done(kind); if (!d.includes(id)) { d.
 export function noteAnswer(id, ok) {
   if (!id || !C) return;
   const lang = id.split(':')[0], key = 'mist.' + lang, m = C.store.get(key, {});
+  logHist(lang, ok ? 'ok' : 'bad');
   if (!ok) m[id] = Math.min(5, (m[id] || 0) + 1);
   else if (m[id]) { m[id]--; if (!m[id]) delete m[id]; }
   else return;
@@ -85,9 +89,28 @@ async function playScene() {
 }
 
 // ================= Čtení =================
+function renderText() {
+  const lang = C.S.lang, ja = lang === 'ja', st = X.text, t = TEXTS[lang].find(x => x.id === st.id);
+  const tokOf = s => s.split('|')[1].split(' ');
+  const face = tk => { if (ja && st.kj) { const f = furigana(tk); if (f) return `<ruby>${esc(f.kj)}<rt>${esc(f.read)}</rt></ruby>${esc(f.rest)}`; } return esc(tk); };
+  const sents = t.sents.map((x, i) => { const [cz, , ro] = x.split('|');
+    return `<p class="rs ${ja ? 'jp' : ''}">${tokOf(x).map((w, k) => `<button class="rw ${st.sel === i + ':' + k ? 'on' : ''}" data-x="tword" data-s="${i}" data-k="${k}">${face(w)}</button>`).join(ja ? '' : ' ')}
+      <button class="icon-btn small" data-x="tsay" data-s="${i}" aria-label="Přehrát">${C.ICON_SPEAK}</button>
+      ${ja && C.S.settings.romaji && !st.kj ? `<small class="ro">${esc(ro)}</small>` : ''}${st.cz ? `<small class="tcz">${esc(cz)}</small>` : ''}</p>`; }).join('');
+  let gloss = '';
+  if (st.sel) { const [i, k] = st.sel.split(':').map(Number), tk = tokOf(t.sents[i])[k], g = glossOf(tk, lang); gloss = `<div class="gloss read-gloss"><b>${esc(tk)}</b> = ${esc(g.cz || 'není ve slovníku kurzu')}</div>`; }
+  return { title: t.pic + ' ' + t.title, body: `<div class="chips">${ja ? `<button class="chip ${st.kj ? 'on' : ''}" data-x="tkj">漢字 Kandži s furiganou</button>` : ''}<button class="chip ${st.cz ? 'on' : ''}" data-x="tcz">Překlad vět</button></div>
+    <div class="card story">${sents}</div>${gloss}
+    <button class="btn primary wide" data-x="tall">▶ Přečíst celý text</button>
+    <button class="btn ghost wide" data-x="tback">← Zpět na čtení</button>` };
+}
 function renderRead() {
   const list = STORIES[C.S.lang], d = done('story'), ja = C.S.lang === 'ja';
-  if (!X.story) return { title: 'Čtení', body: `<p class="muted center-text">Krátké příběhy. Ťukni na slovo a uvidíš, co znamená.</p>
+  if (X.text) return renderText();
+  if (!X.story) return { title: 'Čtení', body: `<p class="muted center-text">Ťukni na slovo a uvidíš, co znamená.</p>
+    <h3 class="section">Tematické texty</h3>
+    <div class="list">${TEXTS[C.S.lang].map(t => `<button class="row" data-x="topen" data-id="${t.id}"><span class="dpic">${t.pic}</span><span class="dmain"><b>${esc(t.title)}</b><small>${t.sents.length} vět${ja ? ' · i s kandži a furiganou' : ''}</small></span>${d.includes('t:' + t.id) ? '<span class="badge">✓</span>' : '<span class="chev">›</span>'}</button>`).join('')}</div>
+    <h3 class="section">Příběhy</h3>
     <div class="list">${list.map(s => `<button class="row" data-x="stopen" data-id="${s.id}"><span class="dpic">${s.pic}</span><span class="dmain"><b>${esc(s.title)}</b><small>${s.sents.length} vět</small></span>${d.includes(s.id) ? '<span class="badge">✓</span>' : '<span class="chev">›</span>'}</button>`).join('')}</div>` };
   const st = X.story, s = list.find(x => x.id === st.id);
   const sents = s.sents.map((x, i) => {
@@ -263,7 +286,7 @@ function makeIcs() {
 // ================= Vykreslení a akce =================
 export const EXTRA_MODES = [['scene', 'Scénky'], ['read', 'Čtení'], ['write', 'Psaní'], ['mist', 'Chyby'], ['duel', 'Souboj']];
 export function renderExtra(mode) {
-  if (X.lang !== C.S.lang) { X.scene = X.story = X.mist = X.write = X.duel = null; X.lang = C.S.lang; }
+  if (X.lang !== C.S.lang) { X.scene = X.story = X.mist = X.write = X.duel = X.text = null; X.lang = C.S.lang; }
   const r = mode === 'mist' ? renderMist() : mode === 'scene' ? renderScene() : mode === 'read' ? renderRead() : mode === 'write' ? renderWrite() : renderDuel();
   if (mode === 'write' && C.S.lang === 'ja') setTimeout(setupCanvas, 0);
   if (mode === 'write' && C.S.lang === 'en' && !X.write?.checked) setTimeout(() => { const i = document.getElementById('dictIn'); if (i) { i.oninput = () => { X.write.typed = i.value; }; i.onkeydown = e => { if (e.key === 'Enter') act('wcheck'); }; } }, 0);
@@ -289,6 +312,13 @@ export function act(a, el) {
     case 'scback': if (X.scene) { X.scene.stop = true; speechSynthesis.cancel(); } X.scene = null; return rerender();
     case 'stopen': X.story = { id: el.dataset.id, sel: null }; markDone('story', el.dataset.id); C.markActive(); C.xp(3); checkBadges(); return rerender();
     case 'stback': X.story = null; return rerender();
+    case 'topen': X.text = { id: el.dataset.id, sel: null, kj: false, cz: false }; markDone('story', 't:' + el.dataset.id); C.markActive(); C.xp(3); return rerender();
+    case 'tback': X.text = null; return rerender();
+    case 'tkj': X.text.kj = !X.text.kj; return rerender();
+    case 'tcz': X.text.cz = !X.text.cz; return rerender();
+    case 'tword': { X.text.sel = el.dataset.s + ':' + el.dataset.k; const t = TEXTS[lang].find(x => x.id === X.text.id); C.say(t.sents[+el.dataset.s].split('|')[1].split(' ')[+el.dataset.k]); return rerender(); }
+    case 'tsay': { const t = TEXTS[lang].find(x => x.id === X.text.id); return C.say(t.sents[+el.dataset.s].split('|')[1]); }
+    case 'tall': { const t = TEXTS[lang].find(x => x.id === X.text.id); return C.say(t.sents.map(x => x.split('|')[1]).join(lang === 'ja' ? '。' : ' ')); }
     case 'rword': { const s = STORIES[lang].find(x => x.id === X.story.id), i = +el.dataset.s, k = +el.dataset.k; X.story.sel = i + ':' + k;
       const w = (lang === 'ja' ? s.sents[i].w : s.sents[i])[k]; C.say(w[0].replace(/[.,!?。、]/g, '')); return rerender(); }
     case 'rsay': { const s = STORIES[lang].find(x => x.id === X.story.id), x = s.sents[+el.dataset.s]; return C.say((lang === 'ja' ? x.w : x).map(w => w[0]).join(lang === 'ja' ? '' : ' ')); }

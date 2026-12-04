@@ -1059,3 +1059,31 @@ i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10p
 .opt.kj .oj { font-size: 30px; line-height: 1.2; }
 .opt.kj small { display: block; font-size: 12px; opacity: .7; }
 .small-seg { margin: 8px auto; max-width: 280px; }
+/* v47 – týden, role-play, test úrovně, čtení s furiganou */
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0; }
+.wk-chart-card h3 { margin: 0 0 10px; }
+.wk-chart { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; align-items: end; height: 150px; }
+.wk-col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; gap: 4px; }
+.wk-bar { width: 100%; max-width: 30px; background: color-mix(in srgb, var(--accent) 45%, transparent); border-radius: 4px 4px 0 0; min-height: 0; }
+.wk-col.today .wk-bar { background: var(--accent); }
+.wk-val { font-size: 11px; color: var(--muted); min-height: 14px; }
+.wk-day { font-size: 12px; color: var(--muted); border-top: 1px solid var(--line); width: 100%; text-align: center; padding-top: 4px; }
+.wk-col.today .wk-day { font-weight: 700; color: inherit; }
+.wk-tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 14px 0; }
+.wk-tile { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: 14px; display: flex; flex-direction: column; gap: 2px; }
+.wk-tile b { font-size: 24px; }
+.wk-tile span { color: var(--muted); font-size: 13px; }
+.wk-tile small { font-size: 12px; }
+.wk-tile .up, .week .up { color: #1f9d6b; }
+.wk-tile .down, .week .down { color: #d9534f; }
+.rp-task { background: color-mix(in srgb, var(--accent) 12%, transparent); border-radius: 12px; padding: 10px 14px; margin: 8px 0; font-size: 14px; }
+.rp-done { margin-top: 8px; padding: 8px 12px; border-radius: 10px; background: #e6f6ee; color: #145c3e; font-size: 14px; }
+.rp-done p { margin: 4px 0 0; }
+.hint-pool { opacity: .85; pointer-events: none; }
+.placement .quiz-card .sent { font-size: 22px; }
+.placement .opt small { display: block; font-size: 12px; opacity: .7; margin-top: 3px; }
+.placement.center { text-align: center; }
+.placement .list { text-align: left; margin: 14px 0; }
+.rs.jp ruby rt { font-size: 10px; color: var(--muted); }
+.rs .tcz { display: block; color: var(--muted); font-size: 13px; margin-top: 2px; }
+.read-gloss { margin: 10px 0; padding: 10px 14px; background: var(--surface); border: 1px solid var(--line); border-radius: 12px; }
