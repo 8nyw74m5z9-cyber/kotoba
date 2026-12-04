@@ -4,6 +4,7 @@ import { KANA } from './data.js';
 import { checkTyped, enAnswers } from './typing.js';
 import { logHist } from './profile.js';
 import { TEXTS } from './texts.js';
+import { logMiss } from './weak.js';
 import { DIALOGS } from './dialogs.js';
 import { fillParts } from './kanjiparts.js';
 import { glossOf, furigana } from './lesson.js';
@@ -22,7 +23,7 @@ export function noteAnswer(id, ok) {
   if (!id || !C) return;
   const lang = id.split(':')[0], key = 'mist.' + lang, m = C.store.get(key, {});
   logHist(lang, ok ? 'ok' : 'bad');
-  if (!ok) m[id] = Math.min(5, (m[id] || 0) + 1);
+  if (!ok) { m[id] = Math.min(5, (m[id] || 0) + 1); logMiss(lang, 'w', id); }
   else if (m[id]) { m[id]--; if (!m[id]) delete m[id]; }
   else return;
   C.store.set(key, m);

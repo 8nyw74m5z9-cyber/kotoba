@@ -2,8 +2,30 @@
 // Gramatické chyby se ukládají sem (weak.<lang> = { druh: { klíč: [správně, špatně] } }).
 import { store } from './store.js';
 
+// deník chyb s datem – podklad pro týdenní (nedělní) opakování: w = slovo, s = věta, g = gramatika
+const DAY = 864e5;
+export function logMiss(lang, kind, id) {
+  if (!id || !lang || lang === 'pk') return;
+  const k = 'wkmist.' + lang, now = Date.now();
+  store.set(k, [...store.get(k, []), { k: kind, id, d: now }].filter(x => now - x.d < 14 * DAY).slice(-500));
+}
+// chyby za posledních 7 dní: [{k, id, n}] od nejčastější
+export function weekMisses(lang) {
+  const since = Date.now() - 7 * DAY, m = new Map();
+  for (const x of store.get('wkmist.' + lang, [])) if (x.d >= since) { const key = x.k + '\u0001' + x.id; m.set(key, (m.get(key) || 0) + 1); }
+  return [...m].map(([key, n]) => { const [k, id] = key.split('\u0001'); return { k, id, n }; }).sort((a, b) => b.n - a.n);
+}
+// je čas na nedělní opakování? (neděle, nebo pondělí když se v neděli nestihlo; aspoň 3 chyby; letos tento týden ještě ne)
+export function weeklyDue(lang) {
+  const now = new Date(), dow = now.getDay(); if (dow !== 0 && dow !== 1) return 0;
+  const last = store.get('wkReview.' + lang, null); if (last && Date.now() - last.d < 2 * DAY) return 0;
+  const n = weekMisses(lang).filter(x => x.k !== 'g').length;
+  return n >= 3 ? n : 0;
+}
+
 export function noteWeak(lang, kind, key, ok) {
   if (!key) return;
+  if (!ok) logMiss(lang, 'g', kind + ':' + key);
   const k = 'weak.' + lang, d = store.get(k, {}), g = d[kind] || (d[kind] = {}), r = g[key] || (g[key] = [0, 0]);
   r[ok ? 0 : 1]++;
   // starší chyby postupně slábnou – ať se přehled hýbe, když se zlepšíš

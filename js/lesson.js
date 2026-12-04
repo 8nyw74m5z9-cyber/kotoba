@@ -7,7 +7,8 @@ import { addXp, logHist } from './profile.js';
 import { prog, startIdx, catIdx } from './program.js';
 import { ICON_SPEAK } from './chat.js';
 import { verbBox } from './verbs.js';
-import { noteWeak, weakList } from './weak.js';
+import { TENSES, TENSES_JA } from './tenses.js';
+import { noteWeak, weakList, logMiss, weekMisses } from './weak.js';
 import { fillParts } from './kanjiparts.js';
 import { checkTyped, enAnswers, typePlaceholder, normEn, normJa } from './typing.js';
 
@@ -50,6 +51,19 @@ export function startLesson(ctx) {
       .forEach((s, i) => steps.push({ type: i % 2 && T.has('write') ? 'write' : 'build', s, rev: true }));
     // znaky, které nejdou (psaní prstem / poznání kandži)
     if (lang === 'ja') weakKanji(lang, words).slice(0, short ? 2 : 3).forEach(w => steps.push({ type: 'draw', w, weak: true }));
+    L_known = knownTokens(lang, words.filter(w => data[w.id]));
+    if (steps.length) steps.unshift({ type: 'coach' });
+    L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
+    prepare();
+    return L;
+  }
+  // 🔁 týdenní opakování chyb: jen slova a věty, ve kterých se tento týden chybovalo – zkoušené znovu (psaní, obrázek, skládání)
+  if (ctx.weekly) {
+    const ms = weekMisses(lang), WRw = T.has('write');
+    const ws = ms.filter(x => x.k === 'w').map(x => words.find(w => w.id === x.id)).filter(Boolean).slice(0, short ? 10 : 18);
+    ws.forEach((w, i) => steps.push({ type: w.pic && tW && i % 3 === 1 ? 'pic' : WRw || !w.pic ? 'spell' : 'pic', w, wk: true }));
+    const ss = ms.filter(x => x.k === 's').map(x => SENTENCES[lang].find(s => s.t === x.id)).filter(Boolean).slice(0, short ? 6 : 10);
+    ss.forEach((s, i) => steps.push({ type: [WRw ? 'write' : 'build', 'build', 'choose'][i % 3], s, wk: true }));
     L_known = knownTokens(lang, words.filter(w => data[w.id]));
     if (steps.length) steps.unshift({ type: 'coach' });
     L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
@@ -448,6 +462,8 @@ function feedback(ok) {
   const cur = L.steps[L.i]; if (cur?.w) L.ctx.noteAnswer?.(cur.w.id, ok);
   if (cur?.s && ['build', 'choose', 'hear', 'write', 'dict', 'shadow'].includes(cur.type)) noteSent(cur.s, ok && !cur.hint && !cur.tries);
   if (cur?.s && !cur.w) logHist(L.ctx.lang, ok ? 'ok' : 'bad');
+  if (cur?.s && !cur.w && !ok && cur.s.unit !== 'Moje situace') logMiss(L.ctx.lang, 's', cur.s.t);
+  if (L.ctx.weekly && (cur?.w || cur?.s)) (L.wk ||= {})[cur.w ? 'w\u0001' + cur.w.id : 's\u0001' + cur.s.t] = ok;
   if (ok) { L.right++; award(3); L.msg = L.ctx.lang === 'ja' && Math.random() < 0.35 ? pick(PRAISE_JA) : pick(PRAISE); }
   else { award(1); L.msg = pick(COMFORT); if (cur?.w) L.miss.push(cur.w); if (cur?.s) L.missS.push(cur.s); }
 }
@@ -481,7 +497,8 @@ export function renderLesson() {
   let body = '';
 
   if (st.type === 'coach') {
-    body = `<p class="lesson-kind">Dnešní lekce</p>${coachIntro()}<button class="btn primary wide" data-l="next">Jdeme na to</button>`;
+    body = L.ctx.weekly ? `<p class="lesson-kind">Týdenní opakování chyb 🔁</p>${coachBubble(`<p>Tento týden ti nešlo <b>${L.steps.filter(s => s.wk).length}</b> věcí. Zkusíme je znovu – na konci uvidíš, co už jde a co ještě ne.</p>`, L.ctx)}<button class="btn primary wide" data-l="next">Jdeme na to</button>`
+      : `<p class="lesson-kind">Dnešní lekce</p>${coachIntro()}<button class="btn primary wide" data-l="next">Jdeme na to</button>`;
   } else if (st.type === 'review') {
     body = `<p class="lesson-kind">${st.weak ? 'Slabé místo 🎯 – vzpomeneš si?' : 'Vzpomeneš si?'}</p>
       <div class="flash lesson-card ${L.flipped ? 'flipped' : ''}">
@@ -603,6 +620,23 @@ export function renderLesson() {
   }
 }
 
+function gramLabel(id, lang) {
+  const [k, ...r] = id.split(':'), v = r.join(':');
+  if (k === 'kanji') return 'Znak: ' + (LANGS[lang].words.find(w => w.id === v)?.t || v);
+  if (k === 'tense') return 'Čas/tvar: ' + ((lang === 'ja' ? TENSES_JA : TENSES).find(t => t.id === v)?.name || v);
+  return ({ conj: 'Časování ', part: 'Částice ', irr: 'Nepravidelné sloveso ', fill: 'Malé slovo ', kanji: 'Znak ' }[k] || '') + v;
+}
+// výsledek týdenního opakování: co už jde, co ještě ne (+ gramatika z týdne)
+function weeklyEnd(lang) {
+  const r = L.wk || {}, items = Object.entries(r).map(([k, ok]) => { const [t, id] = k.split('\u0001'); const w = t === 'w' ? LANGS[lang].words.find(x => x.id === id) : null; return { ok, label: w ? `${w.t}${lang === 'ja' && w.kana !== w.t ? ' (' + w.kana + ')' : ''} – ${w.cz}` : id }; });
+  const good = items.filter(x => x.ok), bad = items.filter(x => !x.ok);
+  if (!L.wkSaved) { L.wkSaved = true; store.set('wkReview.' + lang, { d: Date.now(), ok: good.length, bad: bad.length }); }
+  const gram = weekMisses(lang).filter(x => x.k === 'g').slice(0, 5);
+  const list = (a, cls) => `<ul class="wk-res ${cls}">${a.slice(0, 12).map(x => `<li>${esc(x.label)}</li>`).join('')}${a.length > 12 ? `<li>… a ${a.length - 12} dalších</li>` : ''}</ul>`;
+  return `<div class="card wk-end"><p><b>Už jde ✓ ${good.length}</b> · <b>Ještě ne ✗ ${bad.length}</b></p>
+    ${good.length ? `<h3>Už jde</h3>${list(good, 'ok')}` : ''}${bad.length ? `<h3>Ještě ne – vrátí se v lekcích</h3>${list(bad, 'no')}` : ''}
+    ${gram.length ? `<h3>Gramatika, kde se tento týden chybovalo</h3><ul class="wk-res">${gram.map(g => `<li>${esc(gramLabel(g.id, lang))} (${g.n}×)</li>`).join('')}</ul><p class="muted small">Natrénuješ ve Slabých místech → Gramatika.</p>` : ''}</div>`;
+}
 function finish() {
   const { view, confetti, markActive, lang } = L.ctx;
   if (!L.finished) {
@@ -625,7 +659,7 @@ function finish() {
       <div class="stat"><b>+${L.xp}</b><span>bodů</span></div>
       <div class="stat"><b>${L.right}/${total}</b><span>správně</span></div>
     </div>
-    ${coachEnd()}
+    ${L.ctx.weekly ? weeklyEnd(lang) : coachEnd()}
     <button class="btn primary wide" data-l="quit">Hotovo</button></section>`;
   bind();
 }

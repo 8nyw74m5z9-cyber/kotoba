@@ -12,7 +12,7 @@ import { renderSounds, soundsAct } from './sounds.js';
 import { recBar, recAct, clearRec } from './recorder.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice, focusTense } from './practice.js';
-import { weakList, weakWords, weakSentences } from './weak.js';
+import { weakList, weakWords, weakSentences, weekMisses, weeklyDue } from './weak.js';
 import { renderWeek, weekCardHtml, setWeekGoal } from './week.js';
 import { renderPacks } from './packs.js';
 import { renderPlacement, placementDue } from './placement.js';
@@ -22,7 +22,7 @@ import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 55';
+export const VERSION = '4. 12. – 56';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'normal', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -181,6 +181,7 @@ function renderHome() {
     </div>
     <button class="prog-card" data-a="go" data-t="program"><span class="pc-lv">${prog(S.lang).level}</span><span><b>Můj program</b><small>${focus().length ? 'Situace: ' + esc(focus().slice(0, 3).join(', ')) + (focus().length > 3 ? '…' : '') : 'Úroveň, co cvičit, situace (hotel, město…)'}</small></span><span class="chev">›</span></button>
     <button class="prog-card quick-card" data-a="quick"><span class="pc-lv">⚡</span><span><b>5 minut opakování</b><small>Jen to, co už umíš: 5 slovíček a 3 věty – do tramvaje i do fronty</small></span><span class="chev">›</span></button>
+    ${(n => n ? `<button class="prog-card weekly-card" data-a="weekly"><span class="pc-lv">🔁</span><span><b>Nedělní opakování chyb</b><small>${n} věcí, které ti tento týden nešly – zkus je znovu</small></span><span class="chev">›</span></button>` : '')(weeklyDue(S.lang))}
     ${weekCardHtml(S.lang)}
     ${placementDue(S.lang, Object.keys(srs()).length) ? `<button class="prog-card" data-a="go" data-t="placement"><span class="pc-lv">📝</span><span><b>Čas na test úrovně</b><small>Uplynul měsíc – zjisti, jak ses posunul/a</small></span><span class="chev">›</span></button>` : ''}
     <div class="course-strip-head"><b>Lekce kurzu</b><button class="link" data-a="allunits">Všechny lekce ›</button></div>
@@ -307,6 +308,7 @@ function renderWeakPage() {
     <p class="eyebrow">Učivo</p><h1>Slabá místa</h1>${subSeg()}
     <p class="muted">Co ti zatím nejde. Denní lekce sem sama sahá – slabá slova do ní přidávám a správnou odpovědí z přehledu mizí.</p>
     ${empty ? `<div class="card center-card"><div class="big-emoji">🎯</div><h2>Zatím nic</h2><p class="muted">Jakmile v lekcích, kartičkách nebo gramatice chybuješ, ukážu ti tady, na co se zaměřit.</p></div>` : `
+    ${(n => n ? `<button class="btn soft wide" data-a="weekly">🔁 Týdenní opakování chyb (${n})</button>` : '')(weekMisses(lang).filter(x => x.k !== 'g').length)}
     ${ww.length || ws.length || wk.length ? `<button class="btn primary wide" data-a="weaklesson">Lekce jen na slabá místa ➜</button>` : ''}
     ${ww.length ? `<h3 class="section">Slovíčka</h3><div class="list">${ww.map(([w, n]) => `<button class="row" data-a="sayid" data-id="${w.id}"><span class="dpic">${w.pic || ''}</span><span class="dmain"><b>${esc(w.t)}</b>${lang === 'ja' ? `<small>${esc(w.kana)} · ${esc(w.ro)}</small>` : ''}</span><span class="cz">${esc(w.cz)} <i class="miss">${'●'.repeat(n)}</i></span></button>`).join('')}</div>` : ''}
     ${wk.length ? `<h3 class="section">Znaky, které ti nejdou</h3><div class="list">${wk.map(([w, r, n]) => `<button class="row" data-a="sayid" data-id="${w.id}"><span class="dmain"><b class="jp">${esc(w.t)}</b><small>${esc(w.kana)} · ${esc(w.cz)}</small>${bar(r)}</span><span class="cz"><i class="miss">${'●'.repeat(Math.min(5, n))}</i></span></button>`).join('')}</div>` : ''}
@@ -1001,6 +1003,7 @@ const ACTIONS = {
   go: el => go(el.dataset.t),
   start: el => startSession(el.dataset.cat),
   lesson: el => { startLesson({ ...lessonCtx(), cat: el?.dataset?.cat || '' }); go('lesson'); },
+  weekly: () => { if (!weekMisses(S.lang).some(x => x.k !== 'g')) return toast('Tento týden žádné chyby – výborně!'); startLesson({ ...lessonCtx(), weekly: true }); go('lesson'); },
   quick: () => { if (Object.keys(store.get('srs.' + S.lang, {})).length < 3) toast('Na opakování je zatím málo slov – začnu normální lekci'); startLesson({ ...lessonCtx(), quick: true }); go('lesson'); },
   wgoal: el => { setWeekGoal(S.lang, +el.dataset.v); render(); },
   prlevel: el => { programAct('prlevel', el, S.lang); renderProgram(view, S.lang); toast('Úroveň ' + el.dataset.v + ' – lekce se přizpůsobí'); },

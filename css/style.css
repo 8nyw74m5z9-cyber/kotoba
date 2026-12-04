@@ -1148,3 +1148,8 @@ i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10p
 .ph-bar { height: 10px; background: var(--line); border-radius: 6px; overflow: hidden; }
 .ph-bar i { display: block; height: 100%; background: var(--accent); border-radius: 6px; }
 .ph-row .up { color: #1f9d6b; } .ph-row .down { color: #d9534f; }
+.wk-end { text-align: left; }
+.wk-end h3 { font-size: 14px; margin: 12px 0 4px; }
+.wk-res { margin: 0; padding-left: 18px; font-size: 14px; }
+.wk-res.ok li::marker { color: #1f9d6b; }
+.wk-res.no li::marker { color: #d9534f; }
