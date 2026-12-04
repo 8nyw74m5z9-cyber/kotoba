@@ -4,6 +4,7 @@ import { KANA } from './data.js';
 import { checkTyped, enAnswers } from './typing.js';
 import { logHist } from './profile.js';
 import { TEXTS } from './texts.js';
+import { fillParts } from './kanjiparts.js';
 import { glossOf, furigana } from './lesson.js';
 
 let C = null;              // kontext z app.js
@@ -136,7 +137,8 @@ function writeQ() {
     const set = X.write?.set || 'hira';
     const pool = set === 'kanji' ? kanji : KANA[set].map(k => k.c);
     if (!pool.length) return { set, empty: true };
-    return { set, ch: pool[Math.random() * pool.length | 0] };
+    const ch = pool[Math.random() * pool.length | 0];
+    return { set, ch, ex: set === 'kanji' ? learned.find(w => w.t.includes(ch)) : null };
   }
   const learned = C.L().words.filter(w => C.srs()[w.id]?.reps > 0 && /^[a-z' -]+$/i.test(w.t));
   const pool = learned.length >= 5 ? learned : C.L().words.filter(w => /^[a-z' -]+$/i.test(w.t)).slice(0, 60);
@@ -159,7 +161,8 @@ function renderWrite() {
   return { title: 'Psaní', body: `${seg}<p class="muted center-text">Obtáhni znak prstem. Pořadí tahů ukáže tlačítko níže.</p>
     <div class="wbox"><div class="wghost" id="wGhost"><span>${esc(q.ch)}</span></div><canvas id="wCanvas"></canvas></div>
     <div class="two"><button class="btn soft" data-x="wshow">Pořadí tahů</button><button class="btn soft" data-x="wclear">Smazat</button></div>
-    <div class="two"><button class="btn soft" data-x="wsayc">🔊 Výslovnost</button><button class="btn primary" data-x="wnext">Další znak</button></div>` };
+    <div class="two"><button class="btn soft" data-x="wsayc">🔊 Výslovnost</button><button class="btn primary" data-x="wnext">Další znak</button></div>
+    ${q.ex ? `<p class="center-text">Ve slově <b class="jp">${esc(q.ex.t)}</b> (${esc(q.ex.kana)}) – ${esc(q.ex.cz)}</p><div data-kp="ex"></div>` : ''}` };
 }
 
 function setupCanvas() {
@@ -288,7 +291,7 @@ export const EXTRA_MODES = [['scene', 'Scénky'], ['read', 'Čtení'], ['write',
 export function renderExtra(mode) {
   if (X.lang !== C.S.lang) { X.scene = X.story = X.mist = X.write = X.duel = X.text = null; X.lang = C.S.lang; }
   const r = mode === 'mist' ? renderMist() : mode === 'scene' ? renderScene() : mode === 'read' ? renderRead() : mode === 'write' ? renderWrite() : renderDuel();
-  if (mode === 'write' && C.S.lang === 'ja') setTimeout(setupCanvas, 0);
+  if (mode === 'write' && C.S.lang === 'ja') { setTimeout(setupCanvas, 0); const ex = X.write?.ex; if (ex) setTimeout(() => fillParts(document, () => ({ t: X.write.ch, cz: ex.cz })), 0); }
   if (mode === 'write' && C.S.lang === 'en' && !X.write?.checked) setTimeout(() => { const i = document.getElementById('dictIn'); if (i) { i.oninput = () => { X.write.typed = i.value; }; i.onkeydown = e => { if (e.key === 'Enter') act('wcheck'); }; } }, 0);
   return r;
 }

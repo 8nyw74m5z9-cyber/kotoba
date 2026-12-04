@@ -51,6 +51,10 @@ export const PAIRS = [
   ['coat', 'caught', 'kəʊt', 'kɔːt', 'Dvojhláska „ou“ × dlouhé ó.'],
 ];
 
+import { recBar, recAct, clearRec } from './recorder.js';
+
+// slova na nahrávání: příklady ke zvukům + slova z dvojic
+const REC_POOL = () => [...SOUNDS.flatMap(x => x.ex.map(e => ({ t: e, ipa: x.ipa, tip: x.tip }))), ...PAIRS.flatMap(p => [{ t: p[0], ipa: p[2], tip: p[4] }, { t: p[1], ipa: p[3], tip: p[4] }])];
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const SND = { mode: 'table', q: null, score: [0, 0], alt: false };
 const live = store => { const off = store.get('pairs.off', []); const l = PAIRS.filter(p => !off.includes(p[0] + '/' + p[1])); return l.length >= 3 ? l : PAIRS; };
@@ -66,13 +70,21 @@ function nextQ(store) {
 
 export function renderSounds(ctx) {
   const { view, store, ICON_SPEAK } = ctx;
-  const seg = `<div class="seg">${[['table', 'Zvuky'], ['quiz', 'Slyšíš rozdíl?']].map(([v, n]) => `<button class="${SND.mode === v ? 'on' : ''}" data-snd="mode" data-v="${v}">${n}</button>`).join('')}</div>`;
+  const seg = `<div class="seg">${[['table', 'Zvuky'], ['quiz', 'Slyšíš rozdíl?'], ['rec', 'Nahraj se']].map(([v, n]) => `<button class="${SND.mode === v ? 'on' : ''}" data-snd="mode" data-v="${v}">${n}</button>`).join('')}</div>`;
   let body;
   if (SND.mode === 'table') {
     body = `<p class="muted center-text">Zvuky, které v češtině nemáme. Ťukni na slovo a poslechni si ho.</p>
       <div class="list">${SOUNDS.map(x => `<div class="row snd"><span class="ipa">/${esc(x.ipa)}/</span><span class="dmain">
         <span class="chips">${x.ex.map(e => `<button class="chip" data-snd="say" data-t="${esc(e)}">${esc(e)}</button>`).join('')}</span>
         <small>${esc(x.tip)}</small></span></div>`).join('')}</div>`;
+  } else if (SND.mode === 'rec') {
+    const P = REC_POOL(); if (!SND.r) SND.r = P[Math.random() * P.length | 0];
+    const r = SND.r;
+    body = `<p class="muted center-text">Poslechni si vzor, nahraj se a pusť si oboje hned po sobě. Uslyšíš, kde se lišíš.</p>
+      <div class="quiz-card"><div class="sent">${esc(r.t)}</div><div class="ro">/${esc(r.ipa)}/</div>
+        <button class="play" data-snd="rsay" aria-label="Přehrát vzor">${ICON_SPEAK}</button><p class="muted small">${esc(r.tip)}</p></div>
+      ${recBar('snd', 'r:' + r.t) || '<p class="note card">Tento prohlížeč neumí nahrávat zvuk.</p>'}
+      <button class="btn ghost wide" data-snd="rnext">Další slovo ➜</button>`;
   } else {
     if (!SND.q) nextQ(store);
     const q = SND.q;
@@ -98,6 +110,9 @@ export function soundsAct(a, el, ctx) {
   const { store, say, slow, xp, markActive } = ctx;
   const sayQ = t => slow(t, SND.alt);
   if (a === 'mode') { SND.mode = el.dataset.v; if (SND.mode === 'quiz') { nextQ(store); renderSounds(ctx); return sayQ(SND.q.target); } return renderSounds(ctx); }
+  if (a.startsWith('rec')) return recAct(a, 'r:' + SND.r.t, () => sayQ(SND.r.t), () => renderSounds(ctx));
+  if (a === 'rsay') return sayQ(SND.r.t);
+  if (a === 'rnext') { clearRec(); const P = REC_POOL(); SND.r = P[Math.random() * P.length | 0]; renderSounds(ctx); return sayQ(SND.r.t); }
   if (a === 'say') return SND.mode === 'quiz' ? sayQ(el.dataset.t) : say(el.dataset.t);
   if (a === 'play') return sayQ(SND.q.target);
   if (a === 'both') { const [x, y] = SND.q.pair; return sayQ(x).then(() => new Promise(r => setTimeout(r, 450))).then(() => sayQ(y)); }

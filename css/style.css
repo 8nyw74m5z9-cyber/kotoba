@@ -1096,3 +1096,11 @@ i.miss { font-style: normal; color: #ff6f61; letter-spacing: 1px; font-size: 10p
 .big-w { font-size: 30px; }
 .pair-why { margin: 6px 0 10px; }
 .linkish { color: var(--accent); text-decoration: underline; padding: 0; font-size: inherit; background: none; border: 0; }
+.recbar { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; margin: 10px 0; }
+.recbar .btn { flex: 1 1 30%; min-width: 96px; }
+.kparts { margin: 10px 0; padding: 10px 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--line); text-align: left; }
+.kp-h { margin: 0 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+.kp-row { display: flex; align-items: center; gap: 10px; margin: 4px 0; font-size: 14px; }
+.kp-big { font: 400 32px/1 var(--jp-sans); min-width: 40px; text-align: center; }
+.kp-c { font: 600 20px/1 var(--jp-sans); }
+.kp-tip { margin: 8px 0 0; font-size: 14px; }

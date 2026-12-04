@@ -9,6 +9,7 @@ import { AVATARS, avHtml, avText, vocative, gx, callName, THEMES, applyTheme, ad
 import { startLesson, renderLesson, lessonDoneToday, lessonActive, PACE, bonusToday, addBonus, dueSentences } from './lesson.js';
 import { initGarden, gardenCard, renderGarden, addDrops, buy as gardenBuy, openGift } from './garden.js';
 import { renderSounds, soundsAct } from './sounds.js';
+import { recBar, recAct, clearRec } from './recorder.js';
 import { renderProgram, programAct, prog, startIdx } from './program.js';
 import { renderGram, initPractice, renderPractice, practiceAct, PRACTICE_MODES, stopPractice, focusTense } from './practice.js';
 import { weakList, weakWords, weakSentences } from './weak.js';
@@ -20,7 +21,7 @@ import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 48';
+export const VERSION = '4. 12. – 49';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'short', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {
@@ -294,13 +295,15 @@ function renderWeakPage() {
     ...weakList(lang, 'fill').map(([k, r, n]) => [`Malé slovo „${k}“`, r, n, '']),
   ].sort((a, b) => b[1] - a[1]).slice(0, 12);
   const fixes = store.get('fixes.' + lang, []).slice(0, 10);
-  const empty = !ww.length && !ws.length && !gram.length && !fixes.length;
+  const wk = lang === 'ja' ? weakList(lang, 'kanji').map(([id, r, n]) => [words.find(w => w.id === id), r, n]).filter(x => x[0]).slice(0, 10) : [];
+  const empty = !ww.length && !ws.length && !gram.length && !fixes.length && !wk.length;
   view.innerHTML = `<section class="page weak-page">
     <p class="eyebrow">Učivo</p><h1>Slabá místa</h1>${subSeg()}
     <p class="muted">Co ti zatím nejde. Denní lekce sem sama sahá – slabá slova do ní přidávám a správnou odpovědí z přehledu mizí.</p>
     ${empty ? `<div class="card center-card"><div class="big-emoji">🎯</div><h2>Zatím nic</h2><p class="muted">Jakmile v lekcích, kartičkách nebo gramatice chybuješ, ukážu ti tady, na co se zaměřit.</p></div>` : `
-    ${ww.length || ws.length ? `<button class="btn primary wide" data-a="weaklesson">Lekce jen na slabá místa ➜</button>` : ''}
+    ${ww.length || ws.length || wk.length ? `<button class="btn primary wide" data-a="weaklesson">Lekce jen na slabá místa ➜</button>` : ''}
     ${ww.length ? `<h3 class="section">Slovíčka</h3><div class="list">${ww.map(([w, n]) => `<button class="row" data-a="sayid" data-id="${w.id}"><span class="dpic">${w.pic || ''}</span><span class="dmain"><b>${esc(w.t)}</b>${lang === 'ja' ? `<small>${esc(w.kana)} · ${esc(w.ro)}</small>` : ''}</span><span class="cz">${esc(w.cz)} <i class="miss">${'●'.repeat(n)}</i></span></button>`).join('')}</div>` : ''}
+    ${wk.length ? `<h3 class="section">Znaky, které ti nejdou</h3><div class="list">${wk.map(([w, r, n]) => `<button class="row" data-a="sayid" data-id="${w.id}"><span class="dmain"><b class="jp">${esc(w.t)}</b><small>${esc(w.kana)} · ${esc(w.cz)}</small>${bar(r)}</span><span class="cz"><i class="miss">${'●'.repeat(Math.min(5, n))}</i></span></button>`).join('')}</div>` : ''}
     ${ws.length ? `<h3 class="section">Věty</h3><div class="list">${ws.map(([x, n]) => `<div class="row static"><span class="dmain"><b>${esc(x.t)}</b><small>${esc(x.cz)}</small></span><span class="cz"><i class="miss">${'●'.repeat(Math.min(5, n))}</i></span></div>`).join('')}</div>` : ''}
     ${fixes.length ? `<h3 class="section">Opravy z rozhovorů</h3><div class="list">${fixes.map(f => `<div class="row static"><span class="dmain"><small>Napsal/a jsi: ${esc(f.said)}</small><b>${esc(f.fix)}</b></span></div>`).join('')}</div>` : ''}
     ${gram.length ? `<h3 class="section">Gramatika</h3><div class="list">${gram.map(([n, r, c, b]) => `<div class="row static wrow"><span class="dmain"><b>${esc(n)}</b><small>${Math.round(r * 100)} % chyb · ${c}× špatně</small>${bar(r)}</span>${b}</div>`).join('')}</div>` : ''}`}
@@ -574,6 +577,7 @@ function renderListen() {
         ${can ? `<button class="mic ${l.rec ? 'rec' : ''}" data-a="lrec"><svg viewBox="0 0 24 24" width="28" height="28" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>${l.rec ? 'Poslouchám…' : 'Klepni a řekni to'}</span></button>`
           : `<p class="note card">Tento prohlížeč neumí rozpoznávat řeč. Na iPhonu zapni Diktování (Nastavení → Obecné → Klávesnice).</p>`}
         ${q.heard != null ? `<div class="result ${q.ok ? 'good' : 'bad'}"><b>${q.ok ? 'Správně!' : 'Ještě jednou'}${q.score != null ? ` · výslovnost ${q.score} %` : ''}</b>${q.score != null ? `<span class="stars">${'★'.repeat(Math.round(q.score / 20))}${'☆'.repeat(5 - Math.round(q.score / 20))}</span>` : ''}<small>Slyšel jsem: ${esc(q.heard || '—')}${!q.ok && q.score >= 60 ? ' – skoro, zkus pomaleji a zřetelněji' : ''}</small></div>` : ''}
+        ${recBar('a', 'w:' + w.id)}
         <button class="btn soft wide" data-a="lnext">Další slovo</button>`;
     }
   }
@@ -1028,7 +1032,10 @@ const ACTIONS = {
   },
   mflip: el => memoFlip(+el.dataset.i),
   mnew: () => { newMemo(); renderListen(); },
-  lnext: () => { nextListenQ(); renderListen(); if (S.lis.mode === 'hear') sayWord(S.lis.q.w); },
+  recgo: () => recAct('recgo', 'w:' + S.lis.q.w.id, () => sayWord(S.lis.q.w), renderListen),
+  recmine: () => recAct('recmine', 'w:' + S.lis.q.w.id, () => sayWord(S.lis.q.w), renderListen),
+  recboth: () => recAct('recboth', 'w:' + S.lis.q.w.id, () => sayWord(S.lis.q.w), renderListen),
+  lnext: () => { clearRec(); nextListenQ(); renderListen(); if (S.lis.mode === 'hear') sayWord(S.lis.q.w); },
   lrec: () => { if (!S.lis.rec) listenRec(); },
   theme: el => { S.settings.theme = el.dataset.v; store.set('settings', S.settings); applyTheme(S.settings); renderSettings(); },
   share: () => shareResults(),

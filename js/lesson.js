@@ -7,6 +7,8 @@ import { addXp, logHist } from './profile.js';
 import { prog, startIdx, catIdx } from './program.js';
 import { ICON_SPEAK } from './chat.js';
 import { verbBox } from './verbs.js';
+import { noteWeak, weakList } from './weak.js';
+import { fillParts } from './kanjiparts.js';
 import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 
 const PRAISE = ['Skvělé!', 'Jde ti to!', 'Výborně!', 'Paráda!', 'Krásně!', 'Super!', 'Přesně tak!', 'Tak se to dělá!'];
@@ -44,6 +46,8 @@ export function startLesson(ctx) {
     Object.entries(store.get('sentSrs.' + lang, {})).filter(([, v]) => v?.lapses > 0).sort((a, b) => b[1].lapses - a[1].lapses)
       .map(([t]) => SENTENCES[lang].find(x => x.t === t)).filter(Boolean).slice(0, short ? 4 : 6)
       .forEach((s, i) => steps.push({ type: i % 2 && T.has('write') ? 'write' : 'build', s, rev: true }));
+    // znaky, které nejdou (psaní prstem / poznání kandži)
+    if (lang === 'ja') weakKanji(lang, words).slice(0, short ? 2 : 3).forEach(w => steps.push({ type: 'draw', w, weak: true }));
     L_known = knownTokens(lang, words.filter(w => data[w.id]));
     if (steps.length) steps.unshift({ type: 'coach' });
     L = { steps, i: 0, xp: 0, right: 0, answered: false, built: [], ctx, miss: [], missS: [], hints: 0 };
@@ -97,7 +101,7 @@ export function startLesson(ctx) {
   // japonské písmo: poznat správné kandži ke slovu (kana + význam → znak)
   if (lang === 'ja' && tW) shuffle([...fresh, ...learned.filter(inTheme)].filter(w => KJ.test(w.t))).slice(0, short ? 1 : 2).forEach(w => steps.push({ type: 'kanji', w }));
   // japonské psaní rukou: celé slovo znak po znaku prstem (2–5 znaků, nejdřív dnešní nová)
-  if (lang === 'ja' && WR) [...shuffle([...fresh]), ...shuffle(learned.filter(inTheme))].filter(w => /^[぀-ヿ一-龯]{2,5}$/.test(w.t))
+  if (lang === 'ja' && WR) [...weakKanji(lang, words).slice(0, 1), ...shuffle([...fresh]), ...shuffle(learned.filter(inTheme))].filter(w => /^[぀-ヿ一-龯]{2,5}$/.test(w.t))
     .filter((w, i, a) => a.indexOf(w) === i).slice(0, short ? 1 : 2).forEach(w => steps.push({ type: 'draw', w }));
 
   // věty jen takové, jejichž slova už znám (naučená + dnešní nová + nižší úrovně); jinak by skládání bylo hádání
@@ -323,6 +327,8 @@ function prepare() {
 }
 
 // plocha na psaní prstem (stejná jako v „Psaní“ – obtažený znak se nevyhodnocuje, porovnáš ho s předlohou)
+// slova se znaky, které nejdou (chyby při psaní prstem a poznávání kandži), od nejhoršího
+function weakKanji(lang, words) { return weakList(lang, 'kanji').map(([id]) => words.find(w => w.id === id)).filter(w => w && /^[぀-ヿ一-龯]{1,5}$/.test(w.t)); }
 function drawPad(cv) {
   if (!cv) return;
   const r = cv.getBoundingClientRect(), dpr = devicePixelRatio || 1;
@@ -439,10 +445,10 @@ export function renderLesson() {
       <div class="quiz-card">${st.w.pic ? `<div class="pic">${st.w.pic}</div>` : ''}<div class="sent">${esc(st.w.kana)}</div>${settings.romaji ? `<div class="ro">${esc(st.w.ro)}</div>` : ''}<p class="muted">${esc(st.w.cz)}</p></div>
       <div class="opts">${st.opts.map(o => { const c = L.answered ? (o.id === st.w.id ? 'right' : (o.id === L.pickedId ? 'wrong' : '')) : '';
         return `<button class="opt kj ${c}" data-l="kpick" data-id="${o.id}"><span class="oj">${esc(o.t)}</span>${L.answered && o.id !== st.w.id ? `<small>${esc(o.kana)} · ${esc(o.cz)}</small>` : ''}</button>`; }).join('')}</div>
-      ${fb}${L.answered ? coachBubble(`<p class="small">Kandži nese <b>význam</b>, hiragana <b>výslovnost a koncovku</b>.${oku ? ` Tady je znak <b>${esc(kj)}</b> a za ním hiragana <b>${esc(oku)}</b> – ta se při časování mění, znak zůstává.` : ` Celé slovo <b>${esc(kj)}</b> se čte ${esc(st.w.kana)}.`}</p>`, L.ctx) + next : ''}`;
+      ${fb}${L.answered ? coachBubble(`<p class="small">Kandži nese <b>význam</b>, hiragana <b>výslovnost a koncovku</b>.${oku ? ` Tady je znak <b>${esc(kj)}</b> a za ním hiragana <b>${esc(oku)}</b> – ta se při časování mění, znak zůstává.` : ` Celé slovo <b>${esc(kj)}</b> se čte ${esc(st.w.kana)}.`}</p><div data-kp="${esc(st.w.id)}"></div>`, L.ctx) + next : ''}`;
   } else if (st.type === 'draw') {
     const ch = [...st.w.t], i = st.ci || 0, all = i >= ch.length;
-    body = `<p class="lesson-kind">Napiš slovo prstem, znak po znaku 🖌️</p>
+    body = `<p class="lesson-kind">${st.weak ? 'Znak, který ti nejde 🎯 – napiš ho prstem' : 'Napiš slovo prstem, znak po znaku 🖌️'}</p>
       <div class="quiz-card draw-q">${st.w.pic ? `<div class="pic">${st.w.pic}</div>` : ''}<p class="cz-sent">${esc(st.w.cz)}</p><div class="ro">${esc(st.w.kana)}${settings.romaji ? ' · ' + esc(st.w.ro) : ''}</div>
         <div class="dchars">${ch.map((c, k) => `<span class="${k < i || L.answered ? 'done' : k === i ? 'cur' : ''}">${k < i || L.answered ? esc(c) : k === i ? '?' : '·'}</span>`).join('')}</div></div>
       ${!all ? `<div class="wbox"><div class="wghost ${st.peek || st.shown ? '' : 'hid'}" id="wGhost"><span>${esc(ch[i])}</span></div><canvas id="wCanvas"></canvas></div>
@@ -452,7 +458,7 @@ export function renderLesson() {
             <button class="btn primary wide" data-l="dshow">Porovnat s předlohou</button>`}`
       : !L.answered ? `<p class="center-text">Celé slovo: <b class="jp big-w">${esc(st.w.t)}</b></p><p class="center-text muted small">Odpověz si poctivě – ${st.used ? 's předlohou se počítá jako procvičení' : 'psal/a jsi zpaměti'}:</p>
         <div class="two"><button class="btn soft" data-l="dgrade" data-v="0">Spletl/a jsem se</button><button class="btn primary" data-l="dgrade" data-v="1">Napsal/a jsem to</button></div>`
-      : fb + tipBox(st.w) + next}`;
+      : fb + (KJ.test(st.w.t) ? `<div data-kp="${esc(st.w.id)}"></div>` : '') + tipBox(st.w) + next}`;
   } else if (st.type === 'spell' || st.type === 'write' || st.type === 'dict') {
     const sent = st.type !== 'spell', dict = st.type === 'dict', tgt = typedTarget(st, lang);
     const hintTxt = !st.hint ? '' : sent ? st.s.tokens.slice(0, st.hint).join(' ') + ' …' : [...tgt].slice(0, st.hint).join('') + ' …';
@@ -486,6 +492,7 @@ export function renderLesson() {
   bind();
   bindTyping();
   if (st.type === 'draw') drawPad(view.querySelector('#wCanvas'));
+  fillParts(view, id => st.w?.id === id ? st.w : null);
   if (!L.spoken) {
     L.spoken = true;
     if ((st.type === 'intro' || st.type === 'review') && settings.autoSpeak) sayWord(st.w);
@@ -587,8 +594,8 @@ function bind() {
     if (a === 'dclear') { const cv = L.ctx.view.querySelector('#wCanvas'); cv?.getContext('2d').clearRect(0, 0, cv.width, cv.height); return; }
     if (a === 'dshow') { st.shown = true; L.ctx.view.querySelector('#wGhost')?.classList.remove('hid'); const b = el; b.outerHTML = `<button class="btn primary wide" data-l="dnext">${(st.ci || 0) + 1 < [...st.w.t].length ? 'Další znak ➜' : 'Hotovo ➜'}</button>`; bind(); return; }
     if (a === 'dnext') { st.ci = (st.ci || 0) + 1; st.shown = st.peek = false; if (st.ci >= [...st.w.t].length) sayWord(st.w); return renderLesson(); }
-    if (a === 'dgrade') { const ok = el.dataset.v === '1'; feedback(ok); if (ok && st.used) L.msg = 'Dobře – příště to zkus bez předlohy.'; if (!ok) { const data = store.get('srs.' + lang, {}); data[st.w.id] = schedule(data[st.w.id], 0); store.set('srs.' + lang, data); } return renderLesson(); }
-    if (a === 'kpick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
+    if (a === 'dgrade') { const ok = el.dataset.v === '1'; feedback(ok); if (KJ.test(st.w.t) || st.weak) noteWeak(lang, 'kanji', st.w.id, ok && !st.used); if (ok && st.used) L.msg = 'Dobře – příště to zkus bez předlohy.'; if (!ok) { const data = store.get('srs.' + lang, {}); data[st.w.id] = schedule(data[st.w.id], 0); store.set('srs.' + lang, data); } return renderLesson(); }
+    if (a === 'kpick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); noteWeak(lang, 'kanji', st.w.id, el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'pick') { L.pickedId = el.dataset.id; feedback(el.dataset.id === st.w.id); sayWord(st.w); return renderLesson(); }
     if (a === 'ch') { L.pickedK = +el.dataset.k; feedback(st.opts[L.pickedK] === st.s); if (st.type === 'choose') say(st.s.t); return renderLesson(); }
     if (a === 'bld') { const p = st.pool.find(x => x.k === +el.dataset.k); if (!L.built.includes(p)) L.built.push(p); return renderLesson(); }
