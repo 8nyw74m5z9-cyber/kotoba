@@ -1,5 +1,6 @@
 import { COURSE, GRAMMAR } from './course.js';
 import { ADDWORDS } from './addwords.js';
+import { SITSENTS } from './sitsents.js';
 
 // Slovní zásoba, písmo a scénáře.
 // Angličtina:  "cz|en|obrázek|pomůcka"
@@ -401,6 +402,6 @@ const SENT_JA = [
 const sEn = (l, unit) => { const [cz, t] = l.split('|'); return { cz, t, unit, tokens: t.split(' ') }; };
 const sJa = (l, unit) => { const [cz, t, ro] = l.split('|'); return { cz, t, ro, unit, tokens: t.split(' ') }; };
 export const SENTENCES = {
-  en: [...SENT_EN.map(l => sEn(l, null)), ...COURSE.en.flatMap(u => u.sents.map(l => sEn(l, u.unit)))],
-  ja: [...SENT_JA.map(l => sJa(l, null)), ...COURSE.ja.flatMap(u => u.sents.map(l => sJa(l, u.unit)))],
+  en: [...SENT_EN.map(l => sEn(l, null)), ...COURSE.en.flatMap(u => u.sents.map(l => sEn(l, u.unit))), ...Object.entries(SITSENTS.en).flatMap(([u, ls]) => ls.map(l => sEn(l, u)))],
+  ja: [...SENT_JA.map(l => sJa(l, null)), ...COURSE.ja.flatMap(u => u.sents.map(l => sJa(l, u.unit))), ...Object.entries(SITSENTS.ja).flatMap(([u, ls]) => ls.map(l => sJa(l, u)))],
 };

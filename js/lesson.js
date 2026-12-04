@@ -35,7 +35,11 @@ export function startLesson(ctx) {
 
   // Můj program: úroveň (odkud kurz začíná) a co chci cvičit
   const P = prog(lang), T = new Set(P.train), sIdx = startIdx(lang), tW = T.has('words');
-  shuffle(words.filter(w => isDue(data[w.id]))).slice(0, tW ? (short ? 5 : 10) : 3).forEach(w => steps.push({ type: 'review', w }));
+  // tematická lekce (situace z Můj program nebo lekce z cesty kurzu) = jen slova z toho tématu – žádná máma a táta v hotelu
+  const focus = store.get('focus.' + lang, []);
+  const theme = ctx.cat ? [ctx.cat] : focus;
+  const inTheme = w => !theme.length || theme.includes(w.cat);
+  shuffle(words.filter(w => isDue(data[w.id]) && inTheme(w))).slice(0, tW ? (short ? 5 : 10) : 3).forEach(w => steps.push({ type: 'review', w }));
 
   // moje uložené věty z překladače – nejvýš 2 k opakování
   const psrs = store.get('phrSrs.' + lang, {});
@@ -43,13 +47,13 @@ export function startLesson(ctx) {
 
   // denní cíl je výzva, ne strop (Robert: klidně všechny lekce za den) – každá lekce přinese nová slova
   const perLesson = PACE[settings.pace]?.lesson ?? 3;
-  // vybrané situace / témata (Můj program, Slovíčka → Co se chci učit); když jsou hotová, jde se dál podle kurzu od mé úrovně
-  const focus = store.get('focus.' + lang, []);
+  // vybrané situace / témata (Můj program, Slovíčka → Co se chci učit); když jsou hotová, opakuje se téma
   // lekce spuštěná z cesty kurzu = slova právě té lekce; hotová lekce se zopakuje
   if (ctx.cat && !words.some(w => w.cat === ctx.cat && !data[w.id])) shuffle(words.filter(w => w.cat === ctx.cat && !steps.some(s => s.w === w))).slice(0, short ? 6 : 10).forEach(w => steps.push({ type: 'review', w }));
   let freshPool = ctx.cat ? words.filter(w => !data[w.id] && w.cat === ctx.cat) : words.filter(w => !data[w.id] && focus.includes(w.cat));
-  if (!freshPool.length && !ctx.cat) freshPool = words.filter(w => !data[w.id] && catIdx(lang, w.cat) >= sIdx);
-  if (!freshPool.length && !ctx.cat) freshPool = words.filter(w => !data[w.id]);
+  if (!freshPool.length && !ctx.cat && focus.length && !steps.some(s => s.type === 'review')) shuffle(words.filter(w => focus.includes(w.cat) && data[w.id])).slice(0, short ? 6 : 10).forEach(w => steps.push({ type: 'review', w }));
+  if (!freshPool.length && !theme.length) freshPool = words.filter(w => !data[w.id] && catIdx(lang, w.cat) >= sIdx);
+  if (!freshPool.length && !theme.length) freshPool = words.filter(w => !data[w.id]);
   const learned = words.filter(w => data[w.id]?.reps > 0);
   // slova nižších úrovní beru jako známá – pokročilý nemusí znovu přes pozdravy, aby mohl skládat věty
   const assumed = sIdx ? words.filter(w => catIdx(lang, w.cat) < sIdx) : [];
@@ -66,7 +70,7 @@ export function startLesson(ctx) {
     steps.push({ type: 'intro', w });
   });
   fresh.forEach(w => started.add(w.cat));
-  if (tW) shuffle([...fresh, ...shuffle(learned)].filter(w => w.pic).slice(0, short ? 3 : 5)).forEach(w => steps.push({ type: 'pic', w }));
+  if (tW) shuffle([...fresh, ...shuffle(learned.filter(inTheme))].filter(w => w.pic).slice(0, short ? 3 : 5)).forEach(w => steps.push({ type: 'pic', w }));
 
   // věty jen takové, jejichž slova už znám (naučená + dnešní nová + nižší úrovně); jinak by skládání bylo hádání
   const known = knownTokens(lang, [...learned, ...fresh, ...assumed]);
@@ -74,9 +78,10 @@ export function startLesson(ctx) {
   const freshCats = new Set([...fresh.map(w => w.cat), ...(ctx.cat ? [ctx.cat] : []), ...focus]);
   // věty k opakování (opakování s rozestupy jako u slovíček) – přijdou hned po nových větách
   const ss = store.get('sentSrs.' + lang, {});
-  const dueS = shuffle(okS.filter(s => isDue(ss[s.t]))).slice(0, short ? 2 : 3);
+  const dueS = shuffle(okS.filter(s => isDue(ss[s.t]) && (!theme.length || theme.includes(s.unit)))).slice(0, short ? 2 : 3);
   const tier = s => s.unit && freshCats.has(s.unit) ? 0 : catIdx(lang, s.unit) >= sIdx - 8 ? 1 : 2; // nejdřív aktuální témata, pak věty mé úrovně
-  const rest = shuffle(okS.filter(s => !dueS.includes(s))).sort((x, y) => tier(x) - tier(y));
+  let rest = shuffle(okS.filter(s => !dueS.includes(s))).sort((x, y) => tier(x) - tier(y));
+  if (theme.length) rest = rest.filter(s => theme.includes(s.unit)); // jen věty k tématu – raději méně vět než věty mimo téma
   const B = T.has('build'), nB = B ? (tW ? (short ? 1 : 2) : (short ? 4 : 6)) : 0;
   const sents = [...rest.slice(0, nB), ...dueS, ...rest.slice(nB)];
   L_known = known;
