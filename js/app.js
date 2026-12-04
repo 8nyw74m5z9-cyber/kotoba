@@ -22,7 +22,7 @@ import { checkTyped, enAnswers, typePlaceholder } from './typing.js';
 import { TENSES, TENSES_JA } from './tenses.js';
 import { initExtra, renderExtra, act as extraAct, EXTRA_MODES, noteAnswer, pronScore, badgesHtml, checkBadges, reminderHtml } from './extra.js';
 
-export const VERSION = '4. 12. – 56';
+export const VERSION = '4. 12. – 57';
 
 const DEFAULTS = { newPerDay: 10, dir: 'mix', romaji: true, enVoice: 'en-GB', rate: 0.9, apiKey: '', model: 'claude-opus-5-5', autoSpeak: true, theme: 'tyrkys', dark: false, gentle: true, lessonLen: 'normal', pace: 'slow', asstGender: 'f', asstName: '', voiceG: 'f', hero: 'paper', why: '', bg: 'live', look: 'glass' };
 const S = {

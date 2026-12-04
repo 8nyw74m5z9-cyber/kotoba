@@ -910,7 +910,7 @@ const SITSENTS3 = {
       "Pes rád běhá.|いぬ は はしる の が すき です|inu wa hashiru no ga suki desu",
     ],
     "Kino a seriály": [
-      "Půjdeme do kina?|えいが を みに いきません か|eiga o mi ni ikimasen ka",
+      "Rád poslouchám hudbu.|おんがく を きく の が すき です|ongaku o kiku no ga suki desu",
       "Ten film byl skvělý.|その えいが は すばらしかった です|sono eiga wa subarashikatta desu",
       "Jeden lístek, prosím.|チケット を いちまい ください|chiketto o ichimai kudasai",
       "Díváš se na nějaký seriál?|ドラマ を みて います か|dorama o mite imasu ka",
@@ -1101,3 +1101,83 @@ const SITSENTS4 = {
   },
 };
 for (const l of ['en', 'ja']) for (const [u, ls] of Object.entries(SITSENTS4[l])) SITSENTS[l][u] = [...(SITSENTS[l][u] || []), ...ls];
+
+// v57: další věty k lekcím, které jich měly nejméně
+const SITSENTS5 = {
+  en: {
+    "Počasí a roční období": [
+      "Zítra bude pršet.|It will rain tomorrow.",
+      "Dnes je moc horko.|It is very hot today.",
+      "V zimě často sněží.|It often snows in winter.",
+      "Jaké je venku počasí?|What is the weather like outside?",
+      "Na jaře je všechno zelené.|In spring everything is green.",
+      "Dnes je velký vítr.|It is very windy today.",
+    ],
+    "Zvířata a příroda": [
+      "V lese jsme viděli srnu.|We saw a deer in the forest.",
+      "Ten pták krásně zpívá.|That bird sings beautifully.",
+      "Mám rád hory a řeky.|I like mountains and rivers.",
+      "Krávy jsou na louce.|The cows are in the field.",
+      "Kočka spí na stromě.|The cat is sleeping in the tree.",
+    ],
+    "Kalendář a hodiny": [
+      "V kolik začíná film?|What time does the film start?",
+      "Je půl osmé.|It is half past seven.",
+      "Dovolenou mám v srpnu.|My holiday is in August.",
+      "Sejdeme se v pondělí ráno.|We will meet on Monday morning.",
+      "Dnes je pátek dvanáctého.|Today is Friday the twelfth.",
+    ],
+    "Potraviny": [
+      "Potřebujeme chleba a mléko.|We need bread and milk.",
+      "Kup prosím šest vajec.|Please buy six eggs.",
+      "Máme ještě nějaký sýr?|Do we have any cheese?",
+      "Tahle rýže je levná.|This rice is cheap.",
+      "Došel nám cukr.|We have run out of sugar.",
+    ],
+    "Škola a učení": [
+      "Zítra píšeme zkoušku.|We have an exam tomorrow.",
+      "Můžete to prosím zopakovat?|Can you repeat it, please?",
+      "Nerozumím tomu slovu.|I do not understand that word.",
+      "Musím si udělat domácí úkol.|I have to do my homework.",
+      "Učitel je velmi trpělivý.|The teacher is very patient.",
+    ],
+  },
+  ja: {
+    "Počasí a roční období": [
+      "Zítra bude pršet.|あした は あめ が ふります|ashita wa ame ga furimasu",
+      "Dnes je velké horko.|きょう は とても あつい です|kyō wa totemo atsui desu",
+      "V zimě často sněží.|ふゆ は よく ゆき が ふります|fuyu wa yoku yuki ga furimasu",
+      "Jaké je počasí?|てんき は どう です か|tenki wa dō desu ka",
+      "Venku je zima.|そと は さむい です|soto wa samui desu",
+    ],
+    "Volný čas": [
+      "O víkendu rád čtu.|しゅうまつ は ほん を よみます|shūmatsu wa hon o yomimasu",
+      "Půjdeme do kina?|えいが を みに いきません か|eiga o mi ni ikimasen ka",
+      "V sobotu jdu do hor.|どようび は やま に いきます|doyōbi wa yama ni ikimasu",
+      "Včera jsem hrál tenis.|きのう テニス を しました|kinō tenisu o shimashita",
+      "V neděli odpočívám doma.|にちようび は うち で やすみます|nichiyōbi wa uchi de yasumimasu",
+    ],
+    "Pocity a vlastnosti": [
+      "Dnes jsem velmi šťastný.|きょう は とても うれしい です|kyō wa totemo ureshii desu",
+      "Jsem trochu unavený.|すこし つかれました|sukoshi tsukaremashita",
+      "Můj bratr je velmi milý.|あに は とても やさしい です|ani wa totemo yasashii desu",
+      "Mám strach.|こわい です|kowai desu",
+      "Ten film byl smutný.|あの えいが は かなしかった です|ano eiga wa kanashikatta desu",
+    ],
+    "Zvířata a příroda": [
+      "V parku je hodně ptáků.|こうえん に とり が たくさん います|kōen ni tori ga takusan imasu",
+      "Mám rád hory.|やま が すき です|yama ga suki desu",
+      "Ta řeka je čistá.|あの かわ は きれい です|ano kawa wa kirei desu",
+      "Pes běží.|いぬ が はしって います|inu ga hashitte imasu",
+      "Na podzim jsou listy červené.|あき は は が あかい です|aki wa ha ga akai desu",
+    ],
+    "Kalendář a hodiny": [
+      "Film začíná v sedm.|えいが は しちじ から です|eiga wa shichiji kara desu",
+      "Je půl osmé.|しちじ はん です|shichiji han desu",
+      "Narozeniny mám v květnu.|たんじょうび は ごがつ です|tanjōbi wa gogatsu desu",
+      "Sejdeme se v pondělí.|げつようび に あいましょう|getsuyōbi ni aimashō",
+      "Dnes je pátek.|きょう は きんようび です|kyō wa kin'yōbi desu",
+    ],
+  },
+};
+for (const l of ['en', 'ja']) for (const [u, ls] of Object.entries(SITSENTS5[l])) SITSENTS[l][u] = [...(SITSENTS[l][u] || []), ...ls];
